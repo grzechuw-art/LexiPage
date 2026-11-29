@@ -147,7 +147,6 @@
             justify-content: center;
         }
 
-        /* Na smartfonach (iPhone / Android) zostawiamy miejsce na dolny pasek nawigacji */
         @media (max-width: 767px) {
             #reader-section {
                 padding-bottom: calc(5.75rem + env(safe-area-inset-bottom));
@@ -168,7 +167,7 @@
 </head>
 <body data-theme="dark" class="min-h-screen flex flex-col selection:bg-amber-500/30">
 
-    <!-- GÓRNY PASEK NAWIGACJI (Przejrzysty na iPhone, Android, iPad i Desktop) -->
+    <!-- GÓRNY PASEK NAWIGACJI -->
     <header style="background-color: var(--bg-surface); border-color: var(--border-color);" class="sticky top-0 z-30 border-b px-3 sm:px-6 pb-2.5 safe-top backdrop-blur-md bg-opacity-95">
         <div class="max-w-7xl mx-auto flex items-center justify-between gap-2">
             
@@ -194,8 +193,13 @@
                 </div>
             </div>
 
-            <!-- Prawa strona: Szukaj + Google (na telefonie) oraz pełny zestaw przycisków na tablecie/PC -->
+            <!-- Prawa strona: Szukaj + Google + przyciski na tablet/PC -->
             <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button id="toggle-sound-btn" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="touch-target px-2.5 rounded-xl border text-xs font-semibold gap-1.5 hover:opacity-85 transition" title="Włącz lub wycisz dźwięk lektora">
+                    <i id="sound-status-icon" data-lucide="volume-2" class="w-4 h-4" style="color: var(--accent);"></i>
+                    <span id="sound-status-label" class="hidden xl:inline">Dźwięk</span>
+                </button>
+
                 <button id="open-trainer-btn" style="background-color: var(--bg-elevated); border-color: var(--accent);" class="hidden md:inline-flex touch-target px-3 rounded-xl border text-xs font-bold gap-1.5 hover:opacity-85 transition" title="Trener rozmów, potocznych zwrotów i gramatyki">
                     <i data-lucide="graduation-cap" class="w-4 h-4" style="color: var(--accent);"></i>
                     <span>Trener</span>
@@ -236,7 +240,7 @@
         </div>
     </header>
 
-    <!-- DOLNY PASEK NAWIGACJI MOBILNEJ (iPhone / Android < 768px — wygodnie pod kciukiem) -->
+    <!-- DOLNY PASEK NAWIGACJI MOBILNEJ (iPhone / Android < 768px) -->
     <nav id="mobile-bottom-nav" style="background-color: var(--bg-surface); border-color: var(--border-color);" class="md:hidden fixed inset-x-0 bottom-0 z-30 border-t px-1 pt-1.5 safe-bottom backdrop-blur-md bg-opacity-95 grid grid-cols-5 gap-0.5">
         <button type="button" id="mob-nav-trainer" class="flex flex-col items-center justify-center py-1 rounded-xl active:scale-95 transition">
             <i data-lucide="graduation-cap" class="w-5 h-5" style="color: var(--accent);"></i>
@@ -366,7 +370,7 @@
                 </span>
             </div>
 
-            <!-- Karta z treścią książki (Obsługa gestów przesuwania palcem w lewo/prawo) -->
+            <!-- Karta z treścią książki -->
             <article id="reader-card" style="background-color: var(--bg-surface); border-color: var(--border-color);" class="flex-1 rounded-2xl sm:rounded-3xl border px-4 py-6 sm:p-10 md:p-12 shadow-sm relative min-h-[55vh] flex flex-col justify-between">
                 <div id="reader-loading" class="hidden absolute inset-0 rounded-2xl sm:rounded-3xl bg-black/50 backdrop-blur-sm flex flex-col items-center justify-center z-10 gap-3">
                     <div class="w-9 h-9 border-4 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
@@ -639,7 +643,7 @@
         </div>
     </div>
 
-    <!-- MODAL TRENERA JĘZYKOWEGO (ROZMÓWKI, POTOCZNE ZWROTY, GRAMATYKA, DIALOG Z AI) -->
+    <!-- MODAL TRENERA JĘZYKOWEGO -->
     <div id="trainer-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
         <div style="background-color: var(--bg-surface); border-color: var(--border-color);" class="w-full max-w-3xl rounded-3xl border shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-fade-up">
             <div style="border-color: var(--border-color);" class="px-4 sm:px-6 py-3.5 border-b flex items-center justify-between">
@@ -703,7 +707,7 @@
     <!-- FIREBASE: SYNCHRONIZACJA SŁÓWEK, POSTĘPU I KLUCZA API MIĘDZY URZĄDZENIAMI -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, setDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const defaultFirebaseConfig = {
@@ -744,6 +748,14 @@
             let unsubscribePrefs = null;
 
             const initAuth = async () => {
+                try {
+                    const redirectRes = await getRedirectResult(auth);
+                    if (redirectRes && redirectRes.user) {
+                        return;
+                    }
+                } catch (redirErr) {
+                    console.warn('Redirect auth result:', redirErr);
+                }
                 if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
                     await signInWithCustomToken(auth, __initial_auth_token);
                 } else if (!auth.currentUser) {
@@ -753,84 +765,85 @@
 
             onAuthStateChanged(auth, (user) => {
                 window.cloudSync.user = user;
-                if (window.onAuthUserChanged) window.onAuthUserChanged(user);
+                if (typeof window.onAuthUpdated === 'function') {
+                    window.onAuthUpdated(user);
+                }
 
-                if (unsubscribeVocab) { unsubscribeVocab(); unsubscribeVocab = null; }
-                if (unsubscribeProgress) { unsubscribeProgress(); unsubscribeProgress = null; }
-                if (unsubscribePrefs) { unsubscribePrefs(); unsubscribePrefs = null; }
+                if (unsubscribeVocab) unsubscribeVocab();
+                if (unsubscribeProgress) unsubscribeProgress();
+                if (unsubscribePrefs) unsubscribePrefs();
 
                 if (!user) return;
 
-                // Synchronizacja słówek
-                const vocabCol = collection(db, 'artifacts', appId, 'users', user.uid, 'vocab');
+                const vocabCol = collection(db, 'artifacts', appId, 'users', user.uid, 'vocabulary');
                 unsubscribeVocab = onSnapshot(vocabCol, (snapshot) => {
-                    const cloudWords = [];
+                    const items = [];
                     snapshot.forEach((docSnap) => {
-                        cloudWords.push(docSnap.data());
+                        items.push({ id: docSnap.id, ...docSnap.data() });
                     });
-                    cloudWords.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-                    if (window.onCloudVocabUpdated) {
-                        window.onCloudVocabUpdated(cloudWords);
+                    items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                    if (typeof window.onCloudVocabUpdated === 'function') {
+                        window.onCloudVocabUpdated(items);
                     }
-                }, (err) => console.warn('Błąd odczytu słówek z chmury:', err));
+                }, (err) => console.warn('Firestore vocab listener:', err));
 
-                // Synchronizacja postępu stron
-                const progressCol = collection(db, 'artifacts', appId, 'users', user.uid, 'progress');
-                unsubscribeProgress = onSnapshot(progressCol, (snapshot) => {
-                    const progressMap = {};
-                    snapshot.forEach((docSnap) => {
-                        const d = docSnap.data();
-                        if (d.title) progressMap[d.title] = d.page || 1;
-                    });
-                    if (window.onCloudProgressUpdated) {
-                        window.onCloudProgressUpdated(progressMap);
+                const progressDoc = doc(db, 'artifacts', appId, 'users', user.uid, 'meta', 'reading_progress');
+                unsubscribeProgress = onSnapshot(progressDoc, (docSnap) => {
+                    if (docSnap.exists() && typeof window.onCloudProgressUpdated === 'function') {
+                        window.onCloudProgressUpdated(docSnap.data());
                     }
-                }, (err) => console.warn('Błąd odczytu postępu z chmury:', err));
+                }, (err) => console.warn('Firestore progress listener:', err));
 
-                // Automatyczna synchronizacja klucza API Gemini między wszystkimi urządzeniami
-                const prefsRef = doc(db, 'artifacts', appId, 'users', user.uid, 'settings', 'preferences');
-                unsubscribePrefs = onSnapshot(prefsRef, (docSnap) => {
-                    if (docSnap.exists()) {
-                        const data = docSnap.data();
-                        if (data.geminiApiKey && window.onCloudApiKeyUpdated) {
-                            window.onCloudApiKeyUpdated(data.geminiApiKey);
-                        }
+                const prefsDoc = doc(db, 'artifacts', appId, 'users', user.uid, 'meta', 'preferences');
+                unsubscribePrefs = onSnapshot(prefsDoc, (docSnap) => {
+                    if (docSnap.exists() && typeof window.onCloudPrefsUpdated === 'function') {
+                        window.onCloudPrefsUpdated(docSnap.data());
                     }
-                }, (err) => console.warn('Błąd odczytu ustawień z chmury:', err));
+                }, (err) => console.warn('Firestore prefs listener:', err));
             });
 
-            window.cloudSync.saveApiKeyToCloud = async (apiKeyStr) => {
-                const user = window.cloudSync.user;
-                if (!user) return;
-                const prefsRef = doc(db, 'artifacts', appId, 'users', user.uid, 'settings', 'preferences');
-                await setDoc(prefsRef, { geminiApiKey: apiKeyStr, updatedAt: Date.now() }, { merge: true });
-            };
-
             window.cloudSync.saveVocabItem = async (item) => {
-                const user = window.cloudSync.user;
-                if (!user) return;
-                const ref = doc(db, 'artifacts', appId, 'users', user.uid, 'vocab', String(item.id));
-                await setDoc(ref, item);
+                if (!auth.currentUser) return;
+                const safeId = btoa(unescape(encodeURIComponent(item.word.toLowerCase()))).replace(/[^a-zA-Z0-9]/g, '').slice(0, 40) || String(Date.now());
+                const ref = doc(db, 'artifacts', appId, 'users', auth.currentUser.uid, 'vocabulary', safeId);
+                await setDoc(ref, { ...item, id: safeId });
             };
 
             window.cloudSync.deleteVocabItem = async (id) => {
-                const user = window.cloudSync.user;
-                if (!user) return;
-                const ref = doc(db, 'artifacts', appId, 'users', user.uid, 'vocab', String(id));
+                if (!auth.currentUser || !id) return;
+                const ref = doc(db, 'artifacts', appId, 'users', auth.currentUser.uid, 'vocabulary', id);
                 await deleteDoc(ref);
             };
 
-            window.cloudSync.saveProgress = async (title, page) => {
-                const user = window.cloudSync.user;
-                if (!user || !title) return;
-                const safeId = btoa(unescape(encodeURIComponent(title))).replace(/[^a-zA-Z0-9]/g, '').slice(0, 60);
-                const ref = doc(db, 'artifacts', appId, 'users', user.uid, 'progress', safeId);
-                await setDoc(ref, { title, page, updatedAt: Date.now() });
+            window.cloudSync.saveProgress = async (title, page, total) => {
+                if (!auth.currentUser) return;
+                const ref = doc(db, 'artifacts', appId, 'users', auth.currentUser.uid, 'meta', 'reading_progress');
+                await setDoc(ref, { title, page, total, updatedAt: Date.now() }, { merge: true });
+            };
+
+            window.cloudSync.saveApiKeyToCloud = async (key) => {
+                if (!auth.currentUser || auth.currentUser.isAnonymous || !key) return;
+                const ref = doc(db, 'artifacts', appId, 'users', auth.currentUser.uid, 'meta', 'preferences');
+                await setDoc(ref, { geminiApiKey: key, updatedAt: Date.now() }, { merge: true });
             };
 
             window.cloudSync.signInGoogle = async () => {
                 const provider = new GoogleAuthProvider();
-                await signInWithPopup(auth, provider);
+                provider.setCustomParameters({ prompt: 'select_account' });
+                const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+                if (isMobile) {
+                    await signInWithRedirect(auth, provider);
+                    return;
+                }
+                try {
+                    await signInWithPopup(auth, provider);
+                } catch (popupErr) {
+                    if (popupErr?.code === 'auth/popup-blocked' || popupErr?.code === 'auth/operation-not-supported-in-this-environment') {
+                        await signInWithRedirect(auth, provider);
+                    } else {
+                        throw popupErr;
+                    }
+                }
             };
 
             window.cloudSync.signOutUser = async () => {
@@ -838,1283 +851,943 @@
                 await signInAnonymously(auth);
             };
 
-            initAuth().catch(e => console.warn('Auth init:', e));
-        } catch (err) {
-            console.warn('Tryb offline (bez synchronizacji chmurowej):', err);
+            initAuth();
+        } catch (e) {
+            console.warn('Firebase offline fallback:', e);
         }
     </script>
 
-    <!-- GŁÓWNA LOGIKA APLIKACJI LEXIPAGE -->
+    <!-- GŁÓWNA LOGIKA APLIKACJI -->
     <script>
         if (window.pdfjsLib) {
             pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
         }
 
+        const apiKey = "";
+        const MODEL_NAME = "gemini-2.5-flash-preview-09-2025";
+
         const SAMPLE_BOOK = {
             title: "Hyttetur i Jotunheimen",
-            language: "Norweski",
             pages: [
-                `Det var en kjølig fredag ettermiddag i oktober da Henrik og Ingrid pakket ryggsekkene sine for helgen. De skulle reise til en liten trehytte dypt inne i Jotunheimen, langt borte fra byens støy og mas.\n\nVærmeldingen hadde lovet klar himmel og frisk fjelluft, men også kalde netter. Ingrid sjekket to ganger at hun hadde tatt med ullsokker, hodelykt og en termos full av varm kakao.\n\nDa de endelig parkerte bilen ved enden av grusveien, begynte solen allerede å synke bak de snødekte fjelltoppene. Stien oppover mot hytta var bratt og steinete, men utsikten over dalen tok pusten fra dem.`,
-                `Etter en times vandring i skumringen så de det varme lyset fra parafinlampen som de hadde tent gjennom vinduet. Hytta var enkel, uten innlagt vann eller strøm, men ovnen i stuen spredte raskt en behagelig varme.\n\nHenrik hentet friskt vann fra bekken like ved, mens Ingrid laget en enkel middag på primusen. De snakket lavt sammen mens vinden ulte forsiktig rundt hushjørnene.\n\nÅ lese en god bok foran peisen etter en lang fjelltur var den beste måten å lade batteriene på før en ny arbeidsuke i Oslo.`
+                "Det var en kjølig fredag ettermiddag da Jonas og Ingrid pakket ryggsekkene sine for en etterlengtet fjelltur i Jotunheimen. Værmeldingen hadde lovet klar himmel og svak vind, men i den norske fjellheimen kan været snu på et øyeblikk. Ingrid sjekket nøye at de hadde med seg ekstra ullundertøy, kart, kompass og en termos full av varm solbærtoddy.\n\nDa de endelig kom frem til den lille trehytta ved foten av Besseggen, begynte solen allerede å gå ned bak de snødekte toppene. Luften var skarp og frisk, og stillheten rundt dem føltes nesten uvirkelig etter en hektisk arbeidsuke i Oslo. Jonas tente opp i peisen mens Ingrid lagde en enkel middag ved kjøkkenbenken.\n\n«Det finnes virkelig ingen bedre måte å lade batteriene på enn å være her oppe,» sa Jonas og så ut gjennom vinduet mot de mørkeblå fjellene. Begge visste at morgendagens etappe ville bli krevende, men gleden over å være underveis overskygget enhver bekymring.",
+                "Tidlig neste morgen våknet de til lyden av vind som ulte svakt rundt hytteveggene. Gjennom ruten kunne de se et tynt lag med nysnø som hadde lagt seg over steinene i løpet av natten. Det var fortsatt tidlig høst, men høyt til fjells kommer vinteren alltid uanmeldt.\n\nEtter en solid frokost med grovt brød, brunost og kaffe spente de på seg fjellstøvlene og la i vei oppover stien. Til å begynne med var stigningen bratt, og de måtte ta flere korte pauser for å trekke pusten og nyte utsikten over Gjende-vannet som lå dypt under dem som et smaragdgrønt speil."
             ]
         };
 
         const LANG_TTS_CODES = {
-            'Norweski': 'nb-NO',
-            'Hiszpański': 'es-ES',
-            'Angielski': 'en-GB',
-            'Niemiecki': 'de-DE',
-            'Polski': 'pl-PL'
-        };
-
-        const STORAGE_KEYS = {
-            API_KEY: 'lexipage_gemini_api_key',
-            VOCAB: 'lexipage_saved_vocab',
-            PROGRESS: 'lexipage_reading_progress',
-            THEME: 'lexipage_theme',
-            FONT_SIZE: 'lexipage_font_size',
-            LANG: 'lexipage_learning_lang',
-            LAST_DOC: 'lexipage_last_doc'
+            "Norweski": "nb-NO",
+            "Hiszpański": "es-ES",
+            "Angielski": "en-GB",
+            "Niemiecki": "de-DE",
+            "Polski": "pl-PL"
         };
 
         const state = {
+            learningLang: localStorage.getItem('lexipage_lang') || 'Norweski',
+            theme: localStorage.getItem('lexipage_theme') || 'dark',
+            fontSize: parseInt(localStorage.getItem('lexipage_fontsize') || '18', 10),
+            tapMode: localStorage.getItem('lexipage_tapmode') || 'word_and_sentence',
+            soundEnabled: localStorage.getItem('lexipage_sound') !== 'false',
+            userApiKey: localStorage.getItem('lexipage_apikey') || '',
             docTitle: SAMPLE_BOOK.title,
             pages: [...SAMPLE_BOOK.pages],
             currentPage: 1,
-            learningLang: 'Norweski',
-            theme: 'dark',
-            fontSize: 18,
-            tapMode: 'word_and_sentence',
-            savedWords: [],
-            progressMap: {},
+            vocab: JSON.parse(localStorage.getItem('lexipage_vocab') || '[]'),
             currentAnalysis: null,
             flashcardIndex: 0,
             flashcardRevealed: false,
             chatHistory: []
         };
 
-        function getActiveApiKey() {
-            const userKey = localStorage.getItem(STORAGE_KEYS.API_KEY);
-            return (userKey && userKey.trim().length > 10) ? userKey.trim() : "";
-        }
+        const $ = (id) => document.getElementById(id);
 
-        function showToast(msg) {
-            const toast = document.getElementById('toast-notification');
+        function showToast(msg, duration = 3200) {
+            const toast = $('toast-notification');
+            if (!toast) return;
             toast.textContent = msg;
             toast.classList.remove('hidden');
-            clearTimeout(window._toastTimer);
-            window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 3200);
+            clearTimeout(toast._timer);
+            toast._timer = setTimeout(() => toast.classList.add('hidden'), duration);
         }
 
-        function updateApiKeyIndicator() {
+        function getActiveApiKey() {
+            return (state.userApiKey || apiKey || '').trim();
+        }
+
+        function updateApiWarningDots() {
             const hasKey = Boolean(getActiveApiKey());
-            const dot = document.getElementById('api-key-warning-dot');
-            const dotMobile = document.getElementById('api-key-warning-dot-mobile');
-            if (dot) dot.classList.toggle('hidden', hasKey);
-            if (dotMobile) dotMobile.classList.toggle('hidden', hasKey);
-
-            const inp = document.getElementById('gemini-api-key-input');
-            if (inp && localStorage.getItem(STORAGE_KEYS.API_KEY)) {
-                inp.value = localStorage.getItem(STORAGE_KEYS.API_KEY);
-            }
-
-            const statusText = document.getElementById('api-sync-status-text');
+            $('api-key-warning-dot')?.classList.toggle('hidden', hasKey);
+            $('api-key-warning-dot-mobile')?.classList.toggle('hidden', hasKey);
+            const statusText = $('api-sync-status-text');
             if (statusText) {
-                if (hasKey && window.cloudSync?.user && !window.cloudSync.user.isAnonymous) {
-                    statusText.textContent = 'Klucz aktywny i zsynchronizowany z Twoim kontem Google (działa na każdym urządzeniu).';
+                const user = window.cloudSync?.user;
+                if (hasKey && user && !user.isAnonymous) {
+                    statusText.textContent = 'Klucz zapisany i zsynchronizowany z Twoim kontem Google.';
                 } else if (hasKey) {
-                    statusText.textContent = 'Klucz zapisany na tym urządzeniu. Zaloguj Google, aby zsynchronizować go na pozostałe urządzenia.';
+                    statusText.textContent = 'Klucz zapisany na tym urządzeniu. Zaloguj się przez Google, aby zsynchronizować go z resztą urządzeń.';
                 } else {
-                    statusText.textContent = 'Zaloguj się przez Google, aby klucz pobrał się automatycznie z chmury lub wklej go raz tutaj.';
+                    statusText.textContent = 'Zaloguj się przez Google, aby klucz zsynchronizował się automatycznie między iPhonem, iPadem i Androidem.';
                 }
             }
         }
 
-        window.onCloudApiKeyUpdated = (cloudKey) => {
-            if (!cloudKey) return;
-            const currentLocal = localStorage.getItem(STORAGE_KEYS.API_KEY);
-            if (currentLocal !== cloudKey) {
-                localStorage.setItem(STORAGE_KEYS.API_KEY, cloudKey);
-                updateApiKeyIndicator();
-                showToast('Pobrano klucz API Gemini automatycznie z Twojego konta Google!');
-            }
-        };
-
-        function loadLocalState() {
+        function checkUrlApiKey() {
             try {
-                const savedVocab = localStorage.getItem(STORAGE_KEYS.VOCAB);
-                if (savedVocab) state.savedWords = JSON.parse(savedVocab);
-
-                const savedProgress = localStorage.getItem(STORAGE_KEYS.PROGRESS);
-                if (savedProgress) state.progressMap = JSON.parse(savedProgress);
-
-                const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME);
-                if (savedTheme) state.theme = savedTheme;
-
-                const savedFontSize = localStorage.getItem(STORAGE_KEYS.FONT_SIZE);
-                if (savedFontSize) state.fontSize = parseInt(savedFontSize, 10) || 18;
-
-                const savedLang = localStorage.getItem(STORAGE_KEYS.LANG);
-                if (savedLang) state.learningLang = savedLang;
-
-                const lastDoc = localStorage.getItem(STORAGE_KEYS.LAST_DOC);
-                if (lastDoc) {
-                    const parsedDoc = JSON.parse(lastDoc);
-                    if (parsedDoc?.pages?.length > 0) {
-                        state.docTitle = parsedDoc.title || 'Dokument';
-                        state.pages = parsedDoc.pages;
-                    }
-                }
-                if (state.progressMap[state.docTitle]) {
-                    state.currentPage = Math.min(state.progressMap[state.docTitle], state.pages.length);
-                }
-            } catch (e) {
-                console.warn('Błąd odczytu pamięci lokalnej:', e);
-            }
-        }
-
-        function saveLocalVocab() {
-            try { localStorage.setItem(STORAGE_KEYS.VOCAB, JSON.stringify(state.savedWords)); } catch (e) {}
-        }
-
-        function saveCurrentDocToLocal() {
-            try {
-                const payload = JSON.stringify({ title: state.docTitle, pages: state.pages });
-                if (payload.length < 3500000) {
-                    localStorage.setItem(STORAGE_KEYS.LAST_DOC, payload);
+                const params = new URLSearchParams(window.location.search);
+                const keyFromUrl = params.get('key') || params.get('apikey');
+                if (keyFromUrl && keyFromUrl.trim().startsWith('AIza')) {
+                    state.userApiKey = keyFromUrl.trim();
+                    localStorage.setItem('lexipage_apikey', state.userApiKey);
+                    if ($('gemini-api-key-input')) $('gemini-api-key-input').value = state.userApiKey;
+                    const cleanUrl = window.location.pathname + window.location.hash;
+                    window.history.replaceState({}, document.title, cleanUrl);
+                    showToast('Klucz API Gemini został automatycznie wczytany z linku!');
                 }
             } catch (e) {}
         }
 
-        function saveReadingProgress() {
-            state.progressMap[state.docTitle] = state.currentPage;
-            try { localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(state.progressMap)); } catch (e) {}
-            if (window.cloudSync?.saveProgress) {
-                window.cloudSync.saveProgress(state.docTitle, state.currentPage);
-            }
-        }
-
-        window.onCloudVocabUpdated = (cloudWords) => {
-            const map = new Map();
-            [...state.savedWords, ...cloudWords].forEach(w => {
-                if (w && w.word) map.set(w.word.toLowerCase(), w);
-            });
-            state.savedWords = Array.from(map.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-            saveLocalVocab();
-            updateVocabBadge();
-            renderPage();
-            if (!document.getElementById('vocab-modal').classList.contains('hidden')) {
-                renderVocabList();
-            }
-        };
-
-        window.onCloudProgressUpdated = (progressMap) => {
-            state.progressMap = { ...state.progressMap, ...progressMap };
-            try { localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(state.progressMap)); } catch (e) {}
-            if (state.progressMap[state.docTitle] && state.progressMap[state.docTitle] !== state.currentPage) {
-                const target = Math.min(state.progressMap[state.docTitle], state.pages.length);
-                if (target >= 1) {
-                    state.currentPage = target;
-                    renderPage();
-                }
-            }
-        };
-
-        window.onAuthUserChanged = (user) => {
-            const btn = document.getElementById('google-auth-btn');
-            const label = document.getElementById('google-auth-label');
-            if (!btn || !label) return;
-            if (user && !user.isAnonymous) {
-                const firstName = (user.displayName || user.email || 'Konto').split(' ')[0];
-                label.textContent = firstName;
-                btn.style.borderColor = '#22c55e';
-                btn.title = `Zalogowano jako ${user.email || firstName}. Kliknij, aby wylogować.`;
-                state.savedWords.forEach(item => {
-                    if (window.cloudSync?.saveVocabItem) window.cloudSync.saveVocabItem(item);
-                });
-                const localKey = localStorage.getItem(STORAGE_KEYS.API_KEY);
-                if (localKey && window.cloudSync?.saveApiKeyToCloud) {
-                    window.cloudSync.saveApiKeyToCloud(localKey);
-                }
-                updateApiKeyIndicator();
-                showToast(`Zalogowano: ${firstName} (synchronizacja aktywna)`);
-            } else {
-                label.textContent = 'Google';
-                btn.style.borderColor = 'var(--border-color)';
-                btn.title = 'Zaloguj przez konto Google, aby synchronizować słówka i klucz API między urządzeniami';
-                updateApiKeyIndicator();
-            }
-        };
-
         function speakText(text, langName = state.learningLang) {
+            if (!state.soundEnabled) {
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                showToast('Dźwięk jest wyciszony — kliknij ikonę głośnika u góry, aby włączyć.');
+                return;
+            }
             if (!text || !('speechSynthesis' in window)) {
                 showToast('Twoja przeglądarka nie obsługuje syntezatora mowy.');
                 return;
             }
             window.speechSynthesis.cancel();
             const utterance = new SpeechSynthesisUtterance(text);
-            const targetCode = LANG_TTS_CODES[langName] || 'nb-NO';
-            utterance.lang = targetCode;
-            utterance.rate = 0.92;
-
+            const targetLocale = LANG_TTS_CODES[langName] || 'nb-NO';
+            utterance.lang = targetLocale;
+            utterance.rate = 0.94;
             const voices = window.speechSynthesis.getVoices();
-            const matchedVoice = voices.find(v => v.lang.toLowerCase().startsWith(targetCode.split('-')[0].toLowerCase()));
+            const matchedVoice = voices.find(v => v.lang.toLowerCase().startsWith(targetLocale.slice(0, 2).toLowerCase()));
             if (matchedVoice) utterance.voice = matchedVoice;
-
             window.speechSynthesis.speak(utterance);
         }
 
-        async function callGeminiJSON(promptText, schema) {
-            const apiKey = getActiveApiKey();
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+        function updateSoundButtonUI() {
+            const btn = $('toggle-sound-btn');
+            const label = $('sound-status-label');
+            if (!btn) return;
+            btn.innerHTML = state.soundEnabled
+                ? `<i data-lucide="volume-2" class="w-4 h-4" style="color: var(--accent);"></i><span id="sound-status-label" class="hidden xl:inline">Dźwięk</span>`
+                : `<i data-lucide="volume-x" class="w-4 h-4 text-red-400"></i><span id="sound-status-label" class="hidden xl:inline text-red-400">Wyciszony</span>`;
+            if (window.lucide) lucide.createIcons();
+        }
 
-            const payload = {
+        async function callGemini(promptText, expectJson = true) {
+            const key = getActiveApiKey();
+            if (!key) {
+                $('settings-drawer')?.classList.remove('hidden');
+                updateApiWarningDots();
+                throw new Error('Brak klucza API Gemini — kliknij Opcje i wklej swój darmowy klucz.');
+            }
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${encodeURIComponent(key)}`;
+            const body = {
                 contents: [{ parts: [{ text: promptText }] }],
-                generationConfig: {
-                    responseMimeType: "application/json",
-                    responseSchema: schema
-                }
+                generationConfig: expectJson ? { responseMimeType: "application/json" } : {}
             };
 
-            let delay = 1000;
-            for (let attempt = 0; attempt < 4; attempt++) {
-                try {
-                    const response = await fetch(url, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(payload)
-                    });
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
 
-                    if (!response.ok) {
-                        if ((response.status === 400 || response.status === 403) && !apiKey) {
-                            throw new Error('MISSING_API_KEY');
-                        }
-                        if (response.status === 429 || response.status >= 500) {
-                            await new Promise(r => setTimeout(r, delay));
-                            delay *= 2;
-                            continue;
-                        }
-                        throw new Error(`HTTP ${response.status}`);
-                    }
-
-                    const data = await response.json();
-                    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-                    if (!rawText) throw new Error('Pusta odpowiedź AI');
-                    return JSON.parse(rawText);
-                } catch (err) {
-                    if (err.message === 'MISSING_API_KEY') throw err;
-                    if (attempt === 3) throw err;
-                    await new Promise(r => setTimeout(r, delay));
-                    delay *= 2;
-                }
+            if (!res.ok) {
+                const errData = await res.json().catch(() => ({}));
+                throw new Error(errData?.error?.message || `Błąd API Gemini (${res.status})`);
             }
+
+            const data = await res.json();
+            const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            if (!expectJson) return rawText;
+
+            const cleaned = rawText.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+            return JSON.parse(cleaned);
         }
 
-        function splitTextIntoPages(fullText, wordsPerPage = 230) {
-            const clean = fullText.replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-            if (!clean) return ['(Pusty dokument)'];
-
-            const paragraphs = clean.split(/\n\s*\n/);
-            const pages = [];
-            let currentChunk = [];
-            let currentWordCount = 0;
-
-            for (const para of paragraphs) {
-                const pWords = para.trim().split(/\s+/).length;
-                if (currentWordCount + pWords > wordsPerPage && currentChunk.length > 0) {
-                    pages.push(currentChunk.join('\n\n'));
-                    currentChunk = [para.trim()];
-                    currentWordCount = pWords;
-                } else {
-                    currentChunk.push(para.trim());
-                    currentWordCount += pWords;
-                }
-            }
-            if (currentChunk.length > 0) {
-                pages.push(currentChunk.join('\n\n'));
-            }
-            return pages.length > 0 ? pages : [clean];
+        function applyTheme(theme) {
+            state.theme = theme;
+            localStorage.setItem('lexipage_theme', theme);
+            document.body.setAttribute('data-theme', theme);
         }
 
-        async function handleFileUpload(event) {
-            const file = event.target.files?.[0];
-            if (!file) return;
-
-            const loader = document.getElementById('reader-loading');
-            loader.classList.remove('hidden');
-
-            try {
-                const ext = file.name.split('.').pop().toLowerCase();
-                let extractedPages = [];
-
-                if (ext === 'txt') {
-                    const text = await file.text();
-                    extractedPages = splitTextIntoPages(text, 230);
-                } else if (ext === 'pdf') {
-                    const arrayBuffer = await file.arrayBuffer();
-                    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-                    for (let i = 1; i <= pdf.numPages; i++) {
-                        const page = await pdf.getPage(i);
-                        const content = await page.getTextContent();
-                        let lastY = null;
-                        let pageStr = '';
-                        for (const item of content.items) {
-                            if (lastY !== null && Math.abs(item.transform[5] - lastY) > 10) {
-                                pageStr += '\n';
-                            } else if (pageStr && !pageStr.endsWith(' ') && !pageStr.endsWith('\n')) {
-                                pageStr += ' ';
-                            }
-                            pageStr += item.str;
-                            lastY = item.transform[5];
-                        }
-                        if (pageStr.trim()) {
-                            extractedPages.push(pageStr.trim());
-                        }
-                    }
-                    if (extractedPages.length === 0) {
-                        extractedPages = ['Ten plik PDF nie zawiera warstwy tekstowej (prawdopodobnie jest skanem obrazkowym).'];
-                    }
-                } else if (ext === 'epub') {
-                    const arrayBuffer = await file.arrayBuffer();
-                    const zip = await JSZip.loadAsync(arrayBuffer);
-                    const htmlFiles = Object.keys(zip.files)
-                        .filter(name => /\.(xhtml|html|htm)$/i.test(name) && !name.toLowerCase().includes('nav') && !name.toLowerCase().includes('toc'))
-                        .sort();
-
-                    let fullBookText = '';
-                    const parser = new DOMParser();
-                    for (const fileName of htmlFiles) {
-                        const rawHtml = await zip.files[fileName].async('string');
-                        const doc = parser.parseFromString(rawHtml, 'text/html');
-                        const paragraphs = Array.from(doc.querySelectorAll('p, h1, h2, h3'))
-                            .map(el => el.textContent.trim())
-                            .filter(t => t.length > 0);
-                        if (paragraphs.length > 0) {
-                            fullBookText += paragraphs.join('\n\n') + '\n\n';
-                        }
-                    }
-                    extractedPages = splitTextIntoPages(fullBookText, 230);
-                } else {
-                    showToast('Obsługiwane formaty to PDF, EPUB oraz TXT.');
-                    loader.classList.add('hidden');
-                    return;
-                }
-
-                state.docTitle = file.name.replace(/\.[^/.]+$/, '');
-                state.pages = extractedPages;
-                state.currentPage = state.progressMap[state.docTitle]
-                    ? Math.min(state.progressMap[state.docTitle], extractedPages.length)
-                    : 1;
-
-                saveCurrentDocToLocal();
-                renderPage();
-                showToast(`Wczytano: ${state.docTitle} (${state.pages.length} str.)`);
-            } catch (err) {
-                console.error(err);
-                showToast('Nie udało się odczytać pliku. Sprawdź, czy nie jest uszkodzony.');
-            } finally {
-                loader.classList.add('hidden');
-                event.target.value = '';
-            }
+        function applyFontSize(size) {
+            state.fontSize = Math.max(14, Math.min(28, size));
+            localStorage.setItem('lexipage_fontsize', String(state.fontSize));
+            document.documentElement.style.setProperty('--reader-font-size', `${state.fontSize}px`);
+            if ($('font-size-label')) $('font-size-label').textContent = `${state.fontSize}px`;
         }
 
         function renderPage() {
-            const container = document.getElementById('reader-content');
+            const container = $('reader-content');
+            if (!container) return;
+
+            const total = Math.max(1, state.pages.length);
+            state.currentPage = Math.max(1, Math.min(total, state.currentPage));
+
+            $('doc-title-display').textContent = state.docTitle;
+            $('page-number-input').value = state.currentPage;
+            $('total-pages-display').textContent = total;
+            $('prev-page-btn').disabled = state.currentPage <= 1;
+            $('next-page-btn').disabled = state.currentPage >= total;
+            $('reading-progress-percent').textContent = `Postęp: ${Math.round((state.currentPage / total) * 100)}%`;
+            $('full-page-translation-box').classList.add('hidden');
+
             const pageText = state.pages[state.currentPage - 1] || '';
+            const savedSet = new Set(state.vocab.map(v => v.word.toLowerCase()));
+            const paragraphs = pageText.split(/\n+/).filter(p => p.trim().length > 0);
 
-            document.getElementById('doc-title-display').textContent = state.docTitle;
-            document.getElementById('page-number-input').value = state.currentPage;
-            document.getElementById('page-number-input').max = state.pages.length;
-            document.getElementById('total-pages-display').textContent = state.pages.length;
-
-            const pct = Math.round((state.currentPage / state.pages.length) * 100);
-            document.getElementById('reading-progress-percent').textContent = `Postęp: ${pct}%`;
-
-            document.getElementById('prev-page-btn').disabled = state.currentPage <= 1;
-            document.getElementById('next-page-btn').disabled = state.currentPage >= state.pages.length;
-            document.getElementById('full-page-translation-box').classList.add('hidden');
-
-            const savedSet = new Set(state.savedWords.map(w => w.word.toLowerCase()));
-            const paragraphs = pageText.split(/\n\s*\n/);
-            container.innerHTML = '';
-
-            paragraphs.forEach((paraText) => {
-                const pEl = document.createElement('p');
-                pEl.className = 'mb-5';
-
-                const sentences = paraText.match(/[^.!?]+[.!?]+[\])'"`’”]*|.+$/g) || [paraText];
-
-                sentences.forEach((sentenceStr) => {
-                    const sentenceSpan = document.createElement('span');
-                    sentenceSpan.className = 'sentence-block';
-                    sentenceSpan.dataset.sentence = sentenceStr.trim();
-
-                    const tokens = sentenceStr.split(/(\s+)/);
-                    tokens.forEach((token) => {
-                        if (/^\s+$/.test(token)) {
-                            sentenceSpan.appendChild(document.createTextNode(token));
-                            return;
+            container.innerHTML = paragraphs.map((para) => {
+                const sentences = para.match(/[^.!?]+[.!?]+["»”]?|[^.!?]+$/g) || [para];
+                const sentencesHtml = sentences.map((sentence) => {
+                    const tokens = sentence.split(/(\s+|[.,!?;:«»"„”()—–-]+)/);
+                    const tokensHtml = tokens.map((tok) => {
+                        if (/^[\p{L}\p{M}0-9'-]+$/u.test(tok) && /[\p{L}]/u.test(tok)) {
+                            const isSaved = savedSet.has(tok.toLowerCase());
+                            return `<span class="word-token ${isSaved ? 'saved-word' : ''}" data-word="${tok.replace(/"/g, '&quot;')}">${tok}</span>`;
                         }
+                        return tok;
+                    }).join('');
+                    return `<span class="sentence-block">${tokensHtml}</span>`;
+                }).join('');
+                return `<p class="mb-5">${sentencesHtml}</p>`;
+            }).join('');
 
-                        const match = token.match(/^([^\p{L}\p{N}]*)([\p{L}\p{N}'’-]+)([^\p{L}\p{N}]*)$/u);
-                        if (!match) {
-                            sentenceSpan.appendChild(document.createTextNode(token));
-                            return;
-                        }
-
-                        const [, leadPunct, coreWord, trailPunct] = match;
-                        if (leadPunct) sentenceSpan.appendChild(document.createTextNode(leadPunct));
-
-                        const wordSpan = document.createElement('span');
-                        wordSpan.textContent = coreWord;
-                        wordSpan.className = 'word-token';
-                        if (savedSet.has(coreWord.toLowerCase())) {
-                            wordSpan.classList.add('saved-word');
-                        }
-
-                        wordSpan.addEventListener('click', (e) => {
-                            const sel = window.getSelection();
-                            if (sel && sel.toString().trim().length > 0) return;
-
-                            e.stopPropagation();
-                            document.querySelectorAll('.word-token.active-word').forEach(el => el.classList.remove('active-word'));
-                            document.querySelectorAll('.sentence-block.active-sentence').forEach(el => el.classList.remove('active-sentence'));
-
-                            wordSpan.classList.add('active-word');
-                            sentenceSpan.classList.add('active-sentence');
-
-                            if (state.tapMode === 'word_and_sentence') {
-                                analyzeSelectionWithAI(coreWord, sentenceStr.trim(), false);
-                            } else {
-                                analyzeSelectionWithAI(sentenceStr.trim(), sentenceStr.trim(), true);
-                            }
-                        });
-
-                        sentenceSpan.appendChild(wordSpan);
-                        if (trailPunct) sentenceSpan.appendChild(document.createTextNode(trailPunct));
-                    });
-
-                    pEl.appendChild(sentenceSpan);
-                });
-
-                container.appendChild(pEl);
-            });
-
-            saveReadingProgress();
-            updateVocabBadge();
+            if (window.cloudSync?.enabled) {
+                window.cloudSync.saveProgress(state.docTitle, state.currentPage, total);
+            }
         }
 
         function openTutorMobile() {
-            const panel = document.getElementById('tutor-panel');
-            panel.classList.remove('translate-y-full');
+            const panel = $('tutor-panel');
+            if (panel) panel.classList.remove('translate-y-full');
         }
 
         function closeTutorMobile() {
-            const panel = document.getElementById('tutor-panel');
-            panel.classList.add('translate-y-full');
+            const panel = $('tutor-panel');
+            if (panel) panel.classList.add('translate-y-full');
         }
 
-        async function analyzeSelectionWithAI(targetPhrase, contextSentence, isFullSentence = false) {
+        async function analyzeSelectionOrWord(targetText, contextSentence) {
             openTutorMobile();
+            $('tutor-empty-state').classList.add('hidden');
+            $('tutor-result').classList.add('hidden');
+            $('tutor-loader').classList.remove('hidden');
 
-            document.getElementById('tutor-empty-state').classList.add('hidden');
-            document.getElementById('tutor-result').classList.add('hidden');
-            document.getElementById('tutor-loader').classList.remove('hidden');
+            const prompt = `Jesteś wybitnym nauczycielem języka (${state.learningLang}) dla Polaków.
+Przeanalizuj dokładnie fragment: "${targetText}"
+występujący w zdaniu: "${contextSentence}"
 
-            speakText(targetPhrase, state.learningLang);
-
-            const prompt = `Jesteś wybitnym nauczycielem języka ${state.learningLang} dla Polaków.
-Przeanalizuj dokładnie fragment z czytanej książki:
-- Wybrany fragment/słowo: "${targetPhrase}"
-- Pełne zdanie kontekstowe z książki: "${contextSentence}"
-
-Podaj naturalne, precyzyjne tłumaczenie na język polski dopasowane do kontekstu tego konkretnego zdania, formę podstawową (słownikową), część mowy, tłumaczenie całego zdania kontekstowego, krótką praktyczną wskazówkę gramatyczną lub kulturową po polsku oraz jeden dodatkowy życiowy przykład użycia tego słowa/zwrotu.`;
-
-            const schema = {
-                type: "OBJECT",
-                properties: {
-                    translation: { type: "STRING" },
-                    baseForm: { type: "STRING" },
-                    partOfSpeech: { type: "STRING" },
-                    sentenceTranslation: { type: "STRING" },
-                    grammarNote: { type: "STRING" },
-                    exampleTarget: { type: "STRING" },
-                    examplePolish: { type: "STRING" }
-                },
-                required: ["translation", "baseForm", "partOfSpeech", "sentenceTranslation", "grammarNote", "exampleTarget", "examplePolish"]
-            };
+Zwróć wyłącznie poprawny obiekt JSON (bez markdowna) o strukturze:
+{
+  "source": "${targetText}",
+  "baseForm": "forma podstawowa (np. bezokolicznik lub rzeczownik z rodzajnikiem)",
+  "partOfSpeech": "część mowy po polsku (np. Rzeczownik, Czasownik, Wyrażenie)",
+  "translation": "naturalne polskie tłumaczenie dopasowane do tego konkretnego kontekstu",
+  "originalSentence": "${contextSentence}",
+  "sentenceTranslation": "naturalne polskie tłumaczenie całego zdania",
+  "grammarNote": "krótka, praktyczna wskazówka gramatyczna, odmiana lub uwaga o użyciu po polsku",
+  "exampleTarget": "krótkie przykładowe zdanie w języku ${state.learningLang}",
+  "examplePolish": "polskie tłumaczenie powyższego przykładu"
+}`;
 
             try {
-                const res = await callGeminiJSON(prompt, schema);
+                const result = await callGemini(prompt, true);
+                state.currentAnalysis = result;
 
-                state.currentAnalysis = {
-                    word: targetPhrase,
-                    baseForm: res.baseForm,
-                    translation: res.translation,
-                    partOfSpeech: res.partOfSpeech,
-                    contextSentence: contextSentence,
-                    sentenceTranslation: res.sentenceTranslation,
-                    grammarNote: res.grammarNote,
-                    language: state.learningLang
-                };
+                $('ai-pos-tag').textContent = result.partOfSpeech || 'Słowo';
+                $('ai-source-word').textContent = result.source || targetText;
+                $('ai-base-form').textContent = result.baseForm ? `Forma podstawowa: ${result.baseForm}` : '';
+                $('ai-translation').textContent = result.translation || '';
+                $('ai-original-sentence').textContent = result.originalSentence || contextSentence;
+                $('ai-sentence-translation').textContent = result.sentenceTranslation || '';
+                $('ai-grammar-note').textContent = result.grammarNote || '';
+                $('ai-example-target').textContent = result.exampleTarget || '';
+                $('ai-example-polish').textContent = result.examplePolish || '';
 
-                document.getElementById('ai-pos-tag').textContent = isFullSentence ? 'Zdanie / Fraza' : res.partOfSpeech;
-                document.getElementById('ai-source-word').textContent = targetPhrase;
-                document.getElementById('ai-base-form').textContent = isFullSentence ? 'Wyrażenie kontekstowe' : `Forma podstawowa: ${res.baseForm}`;
-                document.getElementById('ai-translation').textContent = res.translation;
-                document.getElementById('ai-original-sentence').textContent = `„${contextSentence}”`;
-                document.getElementById('ai-sentence-translation').textContent = res.sentenceTranslation;
-                document.getElementById('ai-grammar-note').textContent = res.grammarNote;
-                document.getElementById('ai-example-target').textContent = res.exampleTarget;
-                document.getElementById('ai-example-polish').textContent = res.examplePolish;
-
-                document.getElementById('tutor-loader').classList.add('hidden');
-                document.getElementById('tutor-result').classList.remove('hidden');
+                $('tutor-loader').classList.add('hidden');
+                $('tutor-result').classList.remove('hidden');
             } catch (err) {
-                console.error(err);
-                document.getElementById('tutor-loader').classList.add('hidden');
-                document.getElementById('tutor-empty-state').classList.remove('hidden');
-                if (err.message === 'MISSING_API_KEY') {
-                    document.getElementById('settings-drawer').classList.remove('hidden');
-                    showToast('Wpisz swój darmowy klucz API Gemini w ustawieniach powyżej (lub zaloguj Google).');
-                } else {
-                    showToast('Błąd połączenia z AI. Sprawdź klucz API w ustawieniach.');
-                }
+                $('tutor-loader').classList.add('hidden');
+                $('tutor-empty-state').classList.remove('hidden');
+                showToast(err.message || 'Nie udało się pobrać tłumaczenia.');
             }
         }
 
         async function translateEntirePage() {
-            const pageText = state.pages[state.currentPage - 1];
-            if (!pageText) return;
+            const pageText = state.pages[state.currentPage - 1] || '';
+            if (!pageText.trim()) return;
 
-            const box = document.getElementById('full-page-translation-box');
-            const textEl = document.getElementById('full-page-translation-text');
+            const box = $('full-page-translation-box');
+            const out = $('full-page-translation-text');
             box.classList.remove('hidden');
-            textEl.innerHTML = '<span class="italic opacity-75">Tłumaczę całą stronę na język polski...</span>';
-
-            const prompt = `Przetłumacz poniższą stronę książki z języka ${state.learningLang} na naturalny, literacki język polski. Zachowaj podział na akapity.\n\nTekst:\n${pageText}`;
-            const schema = {
-                type: "OBJECT",
-                properties: {
-                    paragraphs: { type: "ARRAY", items: { type: "STRING" } }
-                },
-                required: ["paragraphs"]
-            };
+            out.innerHTML = '<p class="italic opacity-75">Tłumaczenie strony przez Gemini AI...</p>';
 
             try {
-                const res = await callGeminiJSON(prompt, schema);
-                textEl.innerHTML = res.paragraphs.map(p => `<p>${p}</p>`).join('');
+                const prompt = `Przetłumacz poniższy tekst z języka ${state.learningLang} na naturalny, literacki język polski. Zachowaj podział na akapity:\n\n${pageText}`;
+                const translated = await callGemini(prompt, false);
+                out.innerHTML = translated.split(/\n+/).filter(Boolean).map(p => `<p>${p}</p>`).join('');
             } catch (err) {
-                textEl.innerHTML = '<span class="text-red-400">Nie udało się przetłumaczyć strony. Sprawdź klucz API w ustawieniach.</span>';
+                out.innerHTML = `<p class="text-red-400">${err.message}</p>`;
             }
         }
 
-        function saveCurrentWordToVocab() {
-            if (!state.currentAnalysis) return;
-            const exists = state.savedWords.some(w => w.word.toLowerCase() === state.currentAnalysis.word.toLowerCase());
-            if (exists) {
-                showToast('To słowo jest już w Twoim słowniczku.');
-                return;
-            }
-
-            const item = {
-                id: Date.now(),
-                ...state.currentAnalysis,
-                createdAt: Date.now()
-            };
-
-            state.savedWords.unshift(item);
-            saveLocalVocab();
-            if (window.cloudSync?.saveVocabItem) {
-                window.cloudSync.saveVocabItem(item);
-            }
-            updateVocabBadge();
-            renderPage();
-            showToast(`Zapisano: „${item.word}”`);
-        }
-
-        function updateVocabBadge() {
-            const count = state.savedWords.length;
-            const badge = document.getElementById('vocab-count-badge');
-            const badgeMob = document.getElementById('vocab-count-badge-mobile');
-            if (badge) badge.textContent = count;
-            if (badgeMob) badgeMob.textContent = count;
+        function updateVocabBadges() {
+            const count = state.vocab.length;
+            if ($('vocab-count-badge')) $('vocab-count-badge').textContent = count;
+            if ($('vocab-count-badge-mobile')) $('vocab-count-badge-mobile').textContent = count;
         }
 
         function renderVocabList() {
-            const container = document.getElementById('vocab-items-container');
-            if (state.savedWords.length === 0) {
-                container.innerHTML = `<p style="color: var(--text-secondary);" class="text-xs text-center py-10">Twój słowniczek jest jeszcze pusty. Dotknij dowolne słowo w książce i kliknij „Zapisz”.</p>`;
+            const container = $('vocab-items-container');
+            if (!container) return;
+            updateVocabBadges();
+
+            if (state.vocab.length === 0) {
+                container.innerHTML = `<p style="color: var(--text-secondary);" class="text-xs text-center py-8">Twój słowniczek jest pusty. Dotknij dowolne słowo w książce i kliknij „Zapisz”.</p>`;
                 return;
             }
 
-            container.innerHTML = state.savedWords.map((item) => `
+            container.innerHTML = state.vocab.map((item, idx) => `
                 <div style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="p-3.5 rounded-2xl border flex items-start justify-between gap-3">
-                    <div class="space-y-1 min-w-0">
+                    <div class="min-w-0">
                         <div class="flex items-center gap-2 flex-wrap">
                             <span class="font-bold text-sm">${item.word}</span>
                             <span style="color: var(--accent);" class="text-xs font-bold">→ ${item.translation}</span>
-                            <span style="background-color: var(--bg-surface); color: var(--text-secondary);" class="text-[10px] px-2 py-0.5 rounded-md">${item.language}</span>
+                            <span class="text-[10px] opacity-60">(${item.lang || state.learningLang})</span>
                         </div>
-                        <p style="color: var(--text-secondary);" class="text-xs italic truncate">„${item.contextSentence}”</p>
+                        ${item.context ? `<p style="color: var(--text-secondary);" class="text-xs italic mt-1 line-clamp-2">"${item.context}"</p>` : ''}
                     </div>
                     <div class="flex items-center gap-1 shrink-0">
-                        <button onclick="speakText('${item.word.replace(/'/g, "\\'")}', '${item.language}')" style="background-color: var(--bg-surface);" class="touch-target rounded-xl hover:opacity-80" title="Odsłuchaj">
+                        <button data-speak-idx="${idx}" style="background-color: var(--bg-surface);" class="touch-target rounded-xl border border-white/10" title="Wymowa">
                             <i data-lucide="volume-2" class="w-4 h-4" style="color: var(--accent);"></i>
                         </button>
-                        <button onclick="deleteVocabWord(${item.id})" style="background-color: var(--bg-surface);" class="touch-target rounded-xl text-red-400 hover:opacity-80" title="Usuń">
+                        <button data-del-idx="${idx}" style="background-color: var(--bg-surface);" class="touch-target rounded-xl border border-white/10 text-red-400" title="Usuń">
                             <i data-lucide="trash-2" class="w-4 h-4"></i>
                         </button>
                     </div>
                 </div>
             `).join('');
-            lucide.createIcons();
+
+            if (window.lucide) lucide.createIcons();
         }
 
-        window.deleteVocabWord = function(id) {
-            state.savedWords = state.savedWords.filter(w => w.id !== id);
-            saveLocalVocab();
-            if (window.cloudSync?.deleteVocabItem) {
-                window.cloudSync.deleteVocabItem(id);
+        function renderFlashcard() {
+            if (state.vocab.length === 0) {
+                $('fc-front').textContent = 'Brak zapisanych słówek';
+                $('fc-context').textContent = 'Zapisz kilka słów podczas czytania, aby uruchomić fiszki.';
+                $('fc-back').classList.add('hidden');
+                $('fc-counter').textContent = '0 / 0';
+                return;
             }
-            updateVocabBadge();
+            state.flashcardIndex = (state.flashcardIndex + state.vocab.length) % state.vocab.length;
+            const item = state.vocab[state.flashcardIndex];
+            $('fc-lang-badge').textContent = item.lang || state.learningLang;
+            $('fc-front').textContent = item.word;
+            $('fc-context').textContent = item.context ? `"${item.context}"` : '';
+            $('fc-translation').textContent = item.translation;
+            $('fc-note').textContent = item.note || '';
+            $('fc-back').classList.toggle('hidden', !state.flashcardRevealed);
+            $('fc-hint').classList.toggle('hidden', state.flashcardRevealed);
+            $('fc-counter').textContent = `${state.flashcardIndex + 1} / ${state.vocab.length}`;
+        }
+
+        function splitTextIntoPages(rawText, charsPerPage = 1650) {
+            const clean = rawText.replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+            if (!clean) return ['Brak tekstu w pliku.'];
+            const paragraphs = clean.split('\n\n');
+            const pages = [];
+            let current = '';
+
+            for (const para of paragraphs) {
+                if ((current + '\n\n' + para).length > charsPerPage && current.length > 200) {
+                    pages.push(current.trim());
+                    current = para;
+                } else {
+                    current = current ? `${current}\n\n${para}` : para;
+                }
+            }
+            if (current.trim()) pages.push(current.trim());
+            return pages.length ? pages : [clean];
+        }
+
+        async function handleFileUpload(file) {
+            if (!file) return;
+            $('reader-loading').classList.remove('hidden');
+
+            try {
+                const name = file.name.replace(/\.[^.]+$/, '');
+                if (file.name.toLowerCase().endsWith('.pdf')) {
+                    const buffer = await file.arrayBuffer();
+                    const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+                    const extractedPages = [];
+                    for (let i = 1; i <= pdf.numPages; i++) {
+                        const page = await pdf.getPage(i);
+                        const content = await page.getTextContent();
+                        const text = content.items.map(it => it.str).join(' ').replace(/\s{2,}/g, ' ').trim();
+                        if (text) extractedPages.push(text);
+                    }
+                    state.docTitle = name;
+                    state.pages = extractedPages.length ? extractedPages : ['Nie znaleziono warstwy tekstowej w tym PDF.'];
+                } else if (file.name.toLowerCase().endsWith('.epub')) {
+                    const zip = await JSZip.loadAsync(file);
+                    const htmlFiles = Object.keys(zip.files).filter(f => /\.(xhtml|html|htm)$/i.test(f)).sort();
+                    let fullText = '';
+                    for (const path of htmlFiles) {
+                        const rawHtml = await zip.files[path].async('string');
+                        const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
+                        const bodyText = doc.body?.innerText || doc.body?.textContent || '';
+                        if (bodyText.trim()) fullText += bodyText.trim() + '\n\n';
+                    }
+                    state.docTitle = name;
+                    state.pages = splitTextIntoPages(fullText);
+                } else {
+                    const txt = await file.text();
+                    state.docTitle = name;
+                    state.pages = splitTextIntoPages(txt);
+                }
+
+                state.currentPage = 1;
+                renderPage();
+                showToast(`Wczytano: ${state.docTitle}`);
+            } catch (err) {
+                showToast('Błąd wczytywania pliku: ' + err.message);
+            } finally {
+                $('reader-loading').classList.add('hidden');
+            }
+        }
+
+        async function searchGutendex() {
+            const lang = $('gutendex-lang-select').value;
+            const query = $('gutendex-search-input').value.trim();
+            const resultsBox = $('gutendex-results');
+            resultsBox.innerHTML = '<p class="text-xs text-center py-6 opacity-75">Szukam darmowych książek...</p>';
+
+            try {
+                const url = `https://gutendex.com/books/?languages=${encodeURIComponent(lang)}${query ? `&search=${encodeURIComponent(query)}` : ''}`;
+                const res = await fetch(url);
+                const data = await res.json();
+                const books = (data.results || []).slice(0, 12);
+
+                if (!books.length) {
+                    resultsBox.innerHTML = '<p class="text-xs text-center py-6 opacity-75">Nie znaleziono książek dla tego zapytania.</p>';
+                    return;
+                }
+
+                resultsBox.innerHTML = books.map((b) => {
+                    const txtUrl = b.formats['text/plain; charset=utf-8'] || b.formats['text/plain'] || b.formats['text/plain; charset=us-ascii'] || '';
+                    const author = b.authors?.[0]?.name || 'Autor nieznany';
+                    return `
+                        <div style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="p-3 rounded-2xl border flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <p class="text-xs font-bold truncate">${b.title}</p>
+                                <p style="color: var(--text-secondary);" class="text-[11px] truncate">${author}</p>
+                            </div>
+                            ${txtUrl ? `<button data-book-url="${txtUrl}" data-book-title="${b.title.replace(/"/g, '&quot;')}" style="background-color: var(--accent); color: #fff;" class="load-gutenberg-btn px-3 py-2 rounded-xl text-xs font-bold shrink-0">Czytaj</button>` : '<span class="text-[10px] opacity-50">Brak TXT</span>'}
+                        </div>
+                    `;
+                }).join('');
+            } catch (err) {
+                resultsBox.innerHTML = `<p class="text-xs text-red-400 text-center py-4">Błąd połączenia z biblioteką: ${err.message}</p>`;
+            }
+        }
+
+        async function loadBookFromUrl(url, title) {
+            $('library-modal').classList.add('hidden');
+            $('reader-loading').classList.remove('hidden');
+            try {
+                const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+                const res = await fetch(proxyUrl);
+                if (!res.ok) throw new Error('Nie udało się pobrać treści.');
+                let text = await res.text();
+                if (/<html/i.test(text)) {
+                    const doc = new DOMParser().parseFromString(text, 'text/html');
+                    doc.querySelectorAll('script, style, nav, header, footer').forEach(el => el.remove());
+                    text = doc.body?.innerText || text;
+                }
+                state.docTitle = title || 'Artykuł z sieci';
+                state.pages = splitTextIntoPages(text);
+                state.currentPage = 1;
+                renderPage();
+                showToast(`Załadowano: ${state.docTitle}`);
+            } catch (err) {
+                showToast('Błąd pobierania: ' + err.message);
+            } finally {
+                $('reader-loading').classList.add('hidden');
+            }
+        }
+
+        window.onAuthUpdated = (user) => {
+            const label = $('google-auth-label');
+            if (!label) return;
+            if (user && !user.isAnonymous) {
+                label.textContent = (user.displayName || user.email || 'Konto').split(' ')[0];
+            } else {
+                label.textContent = 'Google';
+            }
+            updateApiWarningDots();
+        };
+
+        window.onCloudVocabUpdated = (items) => {
+            state.vocab = items;
+            localStorage.setItem('lexipage_vocab', JSON.stringify(items));
             renderVocabList();
             renderPage();
         };
 
-        function renderFlashcard() {
-            const view = document.getElementById('flashcards-view');
-            if (state.savedWords.length === 0) {
-                view.innerHTML = `<p style="color: var(--text-secondary);" class="text-xs text-center py-10">Dodaj najpierw kilka słówek z książki, aby ćwiczyć je na fiszkach.</p>`;
-                return;
-            }
-
-            if (state.flashcardIndex >= state.savedWords.length) state.flashcardIndex = 0;
-            if (state.flashcardIndex < 0) state.flashcardIndex = state.savedWords.length - 1;
-
-            const item = state.savedWords[state.flashcardIndex];
-            state.flashcardRevealed = false;
-
-            document.getElementById('fc-lang-badge').textContent = item.language;
-            document.getElementById('fc-front').textContent = item.word;
-            document.getElementById('fc-context').textContent = `„${item.contextSentence}”`;
-            document.getElementById('fc-translation').textContent = item.translation;
-            document.getElementById('fc-note').textContent = item.grammarNote || '';
-            document.getElementById('fc-back').classList.add('hidden');
-            document.getElementById('fc-hint').classList.remove('hidden');
-            document.getElementById('fc-counter').textContent = `${state.flashcardIndex + 1} / ${state.savedWords.length}`;
-        }
-
-        function exportVocabCSV() {
-            if (state.savedWords.length === 0) {
-                showToast('Brak słówek do eksportu.');
-                return;
-            }
-            const rows = [
-                ['Słowo', 'Tłumaczenie', 'Forma podstawowa', 'Zdanie z książki', 'Język'],
-                ...state.savedWords.map(w => [w.word, w.translation, w.baseForm || '', w.contextSentence || '', w.language])
-            ];
-            const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
-            const link = document.createElement('a');
-            link.setAttribute('href', encodeURI(csvContent));
-            link.setAttribute('download', `LexiPage_Slowniczek_${new Date().toISOString().slice(0,10)}.csv`);
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-        }
-
-        function applyTheme(themeName) {
-            state.theme = themeName;
-            document.body.setAttribute('data-theme', themeName);
-            localStorage.setItem(STORAGE_KEYS.THEME, themeName);
-        }
-
-        function applyFontSize(size) {
-            state.fontSize = Math.max(14, Math.min(28, size));
-            document.documentElement.style.setProperty('--reader-font-size', `${state.fontSize}px`);
-            document.getElementById('font-size-label').textContent = `${state.fontSize}px`;
-            localStorage.setItem(STORAGE_KEYS.FONT_SIZE, state.fontSize);
-        }
-
-        function updateTapModeUI() {
-            document.getElementById('tap-mode-label').textContent =
-                state.tapMode === 'word_and_sentence' ? 'Tłumacz słowo i zdanie' : 'Tłumacz całe zdanie';
-        }
-
-        function handleTextSelection() {
-            const sel = window.getSelection();
-            const text = sel ? sel.toString().trim() : '';
-            const actionBar = document.getElementById('selection-action-bar');
-            const readerEl = document.getElementById('reader-content');
-
-            if (text.length > 1 && text.length < 600 && sel.anchorNode && readerEl.contains(sel.anchorNode)) {
-                actionBar.classList.remove('hidden');
-            } else {
-                actionBar.classList.add('hidden');
-            }
-        }
-
-        async function searchGutendexBooks() {
-            const lang = document.getElementById('gutendex-lang-select').value;
-            const query = document.getElementById('gutendex-search-input').value.trim();
-            const container = document.getElementById('gutendex-results');
-            container.innerHTML = `<p style="color: var(--text-secondary);" class="text-xs text-center py-6">Szukam książek w bazie Projektu Gutenberg...</p>`;
-
-            try {
-                const url = `https://gutendex.com/books/?languages=${encodeURIComponent(lang)}${query ? '&search=' + encodeURIComponent(query) : ''}`;
-                const res = await fetch(url);
-                const data = await res.json();
-
-                if (!data.results || data.results.length === 0) {
-                    container.innerHTML = `<p style="color: var(--text-secondary);" class="text-xs text-center py-6">Nie znaleziono książek dla tego zapytania.</p>`;
-                    return;
-                }
-
-                container.innerHTML = data.results.slice(0, 12).map(book => {
-                    const author = book.authors?.[0]?.name || 'Autor nieznany';
-                    const txtUrl = book.formats['text/plain; charset=utf-8'] || book.formats['text/plain'] || book.formats['text/plain; charset=us-ascii'] || '';
-                    return `
-                        <div style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="p-3 rounded-2xl border flex items-center justify-between gap-3">
-                            <div class="min-w-0">
-                                <h4 class="text-xs font-bold truncate">${book.title}</h4>
-                                <p style="color: var(--text-secondary);" class="text-[11px] truncate">${author}</p>
-                            </div>
-                            <button onclick="loadGutenbergBook('${txtUrl}', '${book.title.replace(/'/g, "\\'")}')" style="background-color: var(--accent); color: #fff;" class="px-3 py-2 rounded-xl text-xs font-bold shrink-0 ${!txtUrl ? 'opacity-40 pointer-events-none' : ''}">
-                                Czytaj
-                            </button>
-                        </div>
-                    `;
-                }).join('');
-            } catch (e) {
-                container.innerHTML = `<p class="text-xs text-red-400 text-center py-6">Nie udało się połączyć z biblioteką Gutenberg.</p>`;
-            }
-        }
-
-        window.loadGutenbergBook = async function(txtUrl, title) {
-            if (!txtUrl) return;
-            document.getElementById('library-modal').classList.add('hidden');
-            const loader = document.getElementById('reader-loading');
-            loader.classList.remove('hidden');
-
-            try {
-                const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(txtUrl)}`;
-                const res = await fetch(proxyUrl);
-                let text = await res.text();
-                const startMarker = text.indexOf('*** START OF');
-                if (startMarker !== -1) {
-                    const afterHeader = text.indexOf('\n', startMarker);
-                    if (afterHeader !== -1) text = text.slice(afterHeader + 1);
-                }
-                const endMarker = text.indexOf('*** END OF');
-                if (endMarker !== -1) text = text.slice(0, endMarker);
-
-                state.docTitle = title;
-                state.pages = splitTextIntoPages(text, 230);
-                state.currentPage = state.progressMap[title] ? Math.min(state.progressMap[title], state.pages.length) : 1;
-                saveCurrentDocToLocal();
+        window.onCloudProgressUpdated = (data) => {
+            if (data && data.title === state.docTitle && data.page && data.page !== state.currentPage) {
+                state.currentPage = data.page;
                 renderPage();
-                showToast(`Załadowano książkę: ${title}`);
-            } catch (e) {
-                showToast('Nie udało się pobrać treści książki. Spróbuj innej pozycji.');
-            } finally {
-                loader.classList.add('hidden');
             }
         };
 
-        async function fetchArticleFromUrl() {
-            const url = document.getElementById('article-url-input').value.trim();
-            if (!url) return;
-            document.getElementById('library-modal').classList.add('hidden');
-            const loader = document.getElementById('reader-loading');
-            loader.classList.remove('hidden');
-
-            try {
-                const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
-                const res = await fetch(proxyUrl);
-                const html = await res.text();
-                const doc = new DOMParser().parseFromString(html, 'text/html');
-                const title = doc.querySelector('h1')?.textContent?.trim() || doc.title || 'Artykuł WWW';
-                const paragraphs = Array.from(doc.querySelectorAll('article p, main p, p'))
-                    .map(p => p.textContent.trim())
-                    .filter(t => t.length > 45);
-
-                if (paragraphs.length === 0) throw new Error('Brak tekstu');
-                state.docTitle = title;
-                state.pages = splitTextIntoPages(paragraphs.join('\n\n'), 230);
-                state.currentPage = 1;
-                saveCurrentDocToLocal();
-                renderPage();
-                showToast(`Wczytano artykuł: ${title}`);
-            } catch (e) {
-                showToast('Nie udało się wyodrębnić tekstu z tego linku. Użyj zakładki „Wklej tekst”.');
-            } finally {
-                loader.classList.add('hidden');
+        window.onCloudPrefsUpdated = (prefs) => {
+            if (prefs?.geminiApiKey && prefs.geminiApiKey !== state.userApiKey) {
+                state.userApiKey = prefs.geminiApiKey;
+                localStorage.setItem('lexipage_apikey', state.userApiKey);
+                if ($('gemini-api-key-input')) $('gemini-api-key-input').value = state.userApiKey;
+                updateApiWarningDots();
+                showToast('Zsynchronizowano klucz API Gemini z Twojego konta Google!');
             }
-        }
+        };
 
-        function searchInCurrentBook(query) {
-            const container = document.getElementById('book-search-results');
-            const q = query.trim().toLowerCase();
-            if (q.length < 2) {
-                container.innerHTML = `<p style="color: var(--text-secondary);" class="text-xs text-center py-6">Wpisz co najmniej 2 znaki, aby przeszukać wszystkie strony dokumentu.</p>`;
-                return;
-            }
+        function init() {
+            if (window.lucide) lucide.createIcons();
 
-            const matches = [];
-            state.pages.forEach((pageText, idx) => {
-                const pos = pageText.toLowerCase().indexOf(q);
-                if (pos !== -1) {
-                    const snippetStart = Math.max(0, pos - 55);
-                    const snippetEnd = Math.min(pageText.length, pos + q.length + 75);
-                    matches.push({
-                        page: idx + 1,
-                        snippet: pageText.slice(snippetStart, snippetEnd).replace(/\n+/g, ' ')
-                    });
+            checkUrlApiKey();
+            applyTheme(state.theme);
+            applyFontSize(state.fontSize);
+            updateSoundButtonUI();
+
+            $('toggle-sound-btn')?.addEventListener('click', () => {
+                state.soundEnabled = !state.soundEnabled;
+                localStorage.setItem('lexipage_sound', String(state.soundEnabled));
+                if (!state.soundEnabled && 'speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
                 }
+                updateSoundButtonUI();
+                showToast(state.soundEnabled ? 'Dźwięk lektora włączony' : 'Dźwięk lektora wyciszony');
             });
 
-            if (matches.length === 0) {
-                container.innerHTML = `<p style="color: var(--text-secondary);" class="text-xs text-center py-6">Brak wyników dla „${query}”.</p>`;
-                return;
+            $('learning-lang-select').value = state.learningLang;
+            $('tutor-lang-subtitle').textContent = `Kontekstowe wyjaśnienie • ${state.learningLang} → Polski`;
+            $('trainer-subtitle').textContent = `Praktyczne rozmowy i potoczne zwroty • ${state.learningLang}`;
+            if ($('gemini-api-key-input') && state.userApiKey) {
+                $('gemini-api-key-input').value = state.userApiKey;
             }
-
-            container.innerHTML = matches.slice(0, 30).map(m => `
-                <button onclick="jumpToBookPage(${m.page})" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="w-full text-left p-3 rounded-2xl border hover:opacity-85 transition space-y-1">
-                    <span style="color: var(--accent);" class="text-[11px] font-bold">Strona ${m.page}</span>
-                    <p style="color: var(--text-secondary);" class="text-xs">...${m.snippet}...</p>
-                </button>
-            `).join('');
-        }
-
-        window.jumpToBookPage = function(pageNum) {
-            state.currentPage = pageNum;
-            document.getElementById('book-search-modal').classList.add('hidden');
+            updateApiWarningDots();
+            renderVocabList();
             renderPage();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        };
 
-        async function generateTrainerPhrases(topic) {
-            const listEl = document.getElementById('tr-phrases-list');
-            listEl.innerHTML = `<p style="color: var(--text-secondary);" class="text-xs text-center py-6">Generuję naturalne wyrażenia z języka ${state.learningLang}...</p>`;
-
-            const prompt = `Wygeneruj 6 bardzo praktycznych, naturalnych i potocznych zwrotów w języku ${state.learningLang} na temat: "${topic}", przydatnych dla Polaka uczącego się języka z kontekstu. Podaj zwrot, polskie tłumaczenie oraz krótką uwagę o użyciu.`;
-            const schema = {
-                type: "OBJECT",
-                properties: {
-                    phrases: {
-                        type: "ARRAY",
-                        items: {
-                            type: "OBJECT",
-                            properties: {
-                                target: { type: "STRING" },
-                                polish: { type: "STRING" },
-                                note: { type: "STRING" }
-                            },
-                            required: ["target", "polish", "note"]
-                        }
-                    }
-                },
-                required: ["phrases"]
-            };
-
-            try {
-                const res = await callGeminiJSON(prompt, schema);
-                listEl.innerHTML = res.phrases.map(p => `
-                    <div style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="p-3.5 rounded-2xl border flex items-start justify-between gap-3">
-                        <div class="space-y-1">
-                            <p class="text-sm font-bold">${p.target}</p>
-                            <p style="color: var(--accent);" class="text-xs font-semibold">${p.polish}</p>
-                            <p style="color: var(--text-secondary);" class="text-[11px]">${p.note}</p>
-                        </div>
-                        <button onclick="speakText('${p.target.replace(/'/g, "\\'")}', '${state.learningLang}')" style="background-color: var(--bg-surface);" class="touch-target rounded-xl shrink-0">
-                            <i data-lucide="volume-2" class="w-4 h-4" style="color: var(--accent);"></i>
-                        </button>
-                    </div>
-                `).join('');
-                lucide.createIcons();
-            } catch (e) {
-                listEl.innerHTML = `<p class="text-xs text-red-400 text-center py-6">Sprawdź klucz API Gemini w ustawieniach.</p>`;
-            }
-        }
-
-        async function sendTrainerChatMessage() {
-            const inp = document.getElementById('tr-chat-input');
-            const userMsg = inp.value.trim();
-            if (!userMsg) return;
-            inp.value = '';
-
-            const chatBox = document.getElementById('tr-chat-messages');
-            chatBox.innerHTML += `<div style="background-color: var(--accent); color: #fff;" class="p-3.5 rounded-2xl text-xs max-w-[85%] ml-auto">${userMsg}</div>`;
-            chatBox.scrollTop = chatBox.scrollHeight;
-
-            const prompt = `Jesteś przyjaznym rozmówcą i nauczycielem języka ${state.learningLang}. Użytkownik napisał: "${userMsg}". Odpowiedz naturalnie po ${state.learningLang} (1-3 zdania), a jeśli w wypowiedzi użytkownika był błąd gramatyczny lub leksykalny, dodaj krótką, życzliwą korektę po polsku.`;
-            const schema = {
-                type: "OBJECT",
-                properties: {
-                    replyTarget: { type: "STRING" },
-                    correctionPolish: { type: "STRING" }
-                },
-                required: ["replyTarget", "correctionPolish"]
-            };
-
-            try {
-                const res = await callGeminiJSON(prompt, schema);
-                speakText(res.replyTarget, state.learningLang);
-                chatBox.innerHTML += `
-                    <div style="background-color: var(--bg-elevated);" class="p-3.5 rounded-2xl text-xs max-w-[85%] space-y-1.5">
-                        <p class="font-semibold">${res.replyTarget}</p>
-                        ${res.correctionPolish ? `<p style="color: var(--text-secondary);" class="text-[11px] border-t border-white/10 pt-1.5">💡 ${res.correctionPolish}</p>` : ''}
-                    </div>
-                `;
-                chatBox.scrollTop = chatBox.scrollHeight;
-            } catch (e) {
-                showToast('Błąd czatu AI. Sprawdź klucz API.');
-            }
-        }
-
-        async function explainGrammarQuery() {
-            const q = document.getElementById('tr-grammar-input').value.trim();
-            if (!q) return;
-            const resBox = document.getElementById('tr-grammar-result');
-            resBox.classList.remove('hidden');
-            resBox.textContent = 'Analizuję zagadnienie gramatyczne...';
-
-            const prompt = `Wyjaśnij jasno i zwięźle po polsku zagadnienie z języka ${state.learningLang}: "${q}". Podaj 3 praktyczne przykłady z tłumaczeniem.`;
-            const schema = {
-                type: "OBJECT",
-                properties: { explanation: { type: "STRING" } },
-                required: ["explanation"]
-            };
-
-            try {
-                const res = await callGeminiJSON(prompt, schema);
-                resBox.textContent = res.explanation;
-            } catch (e) {
-                resBox.textContent = 'Nie udało się pobrać wyjaśnienia. Sprawdź klucz API.';
-            }
-        }
-
-        function setupEventListeners() {
-            document.getElementById('learning-lang-select').addEventListener('change', (e) => {
+            // Zmiana języka
+            $('learning-lang-select').addEventListener('change', (e) => {
                 state.learningLang = e.target.value;
-                localStorage.setItem(STORAGE_KEYS.LANG, state.learningLang);
-                document.getElementById('tutor-lang-subtitle').textContent = `Kontekstowe wyjaśnienie • ${state.learningLang} → Polski`;
-                document.getElementById('trainer-subtitle').textContent = `Praktyczne rozmowy i potoczne zwroty • ${state.learningLang}`;
+                localStorage.setItem('lexipage_lang', state.learningLang);
+                $('tutor-lang-subtitle').textContent = `Kontekstowe wyjaśnienie • ${state.learningLang} → Polski`;
+                $('trainer-subtitle').textContent = `Praktyczne rozmowy i potoczne zwroty • ${state.learningLang}`;
                 showToast(`Język nauki: ${state.learningLang}`);
             });
 
-            const settingsDrawer = document.getElementById('settings-drawer');
-            document.getElementById('open-settings-btn').addEventListener('click', () => {
-                settingsDrawer.classList.toggle('hidden');
+            // Logowanie / Wylogowanie Google
+            $('google-auth-btn').addEventListener('click', async () => {
+                const user = window.cloudSync?.user;
+                if (user && !user.isAnonymous) {
+                    await window.cloudSync.signOutUser();
+                    showToast('Wylogowano z konta Google.');
+                    return;
+                }
+                try {
+                    await window.cloudSync.signInGoogle();
+                    if (state.userApiKey) {
+                        await window.cloudSync.saveApiKeyToCloud(state.userApiKey);
+                    }
+                    showToast('Zalogowano przez Google!');
+                } catch (err) {
+                    const code = err?.code || '';
+                    if (code === 'auth/unauthorized-domain') {
+                        showToast(`Dodaj domenę "${window.location.hostname}" w Firebase → Authentication → Authorized domains.`, 6000);
+                    } else if (code !== 'auth/popup-closed-by-user') {
+                        showToast(`Błąd logowania Google: ${err.message || code}`, 5000);
+                    }
+                }
             });
+
+            // Nawigacja stronami
+            const goToPage = (p) => {
+                state.currentPage = p;
+                renderPage();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            };
+            $('prev-page-btn').addEventListener('click', () => goToPage(state.currentPage - 1));
+            $('next-page-btn').addEventListener('click', () => goToPage(state.currentPage + 1));
+            $('bottom-prev-btn').addEventListener('click', () => goToPage(state.currentPage - 1));
+            $('bottom-next-btn').addEventListener('click', () => goToPage(state.currentPage + 1));
+            $('page-number-input').addEventListener('change', (e) => goToPage(parseInt(e.target.value || '1', 10)));
+
+            // Kliknięcie słowa w czytniku
+            $('reader-content').addEventListener('click', (e) => {
+                const wordEl = e.target.closest('.word-token');
+                if (!wordEl) return;
+
+                document.querySelectorAll('.word-token.active-word').forEach(el => el.classList.remove('active-word'));
+                document.querySelectorAll('.sentence-block.active-sentence').forEach(el => el.classList.remove('active-sentence'));
+
+                wordEl.classList.add('active-word');
+                const sentenceEl = wordEl.closest('.sentence-block');
+                if (sentenceEl) sentenceEl.classList.add('active-sentence');
+
+                const word = wordEl.dataset.word || wordEl.textContent.trim();
+                const sentence = sentenceEl ? sentenceEl.textContent.trim() : word;
+
+                if (state.tapMode === 'speak_first') {
+                    speakText(word);
+                }
+                analyzeSelectionOrWord(word, sentence);
+            });
+
+            // Zaznaczenie fragmentu tekstu
+            document.addEventListener('selectionchange', () => {
+                const sel = window.getSelection();
+                const text = sel ? sel.toString().trim() : '';
+                const bar = $('selection-action-bar');
+                if (text.length > 1 && $('reader-content').contains(sel.anchorNode)) {
+                    bar.classList.remove('hidden');
+                } else {
+                    bar.classList.add('hidden');
+                }
+            });
+
+            $('translate-selection-btn').addEventListener('click', () => {
+                const text = window.getSelection().toString().trim();
+                if (!text) return;
+                $('selection-action-bar').classList.add('hidden');
+                analyzeSelectionOrWord(text, text);
+            });
+
+            $('speak-selection-btn').addEventListener('click', () => {
+                const text = window.getSelection().toString().trim();
+                if (text) speakText(text);
+            });
+
+            // Akcje w panelu Tutora AI
+            $('close-tutor-mobile').addEventListener('click', closeTutorMobile);
+            $('ai-speak-word-btn').addEventListener('click', () => {
+                if (state.currentAnalysis?.source) speakText(state.currentAnalysis.source);
+            });
+            $('ai-speak-sentence-btn').addEventListener('click', () => {
+                if (state.currentAnalysis?.originalSentence) speakText(state.currentAnalysis.originalSentence);
+            });
+            $('ai-save-word-btn').addEventListener('click', async () => {
+                if (!state.currentAnalysis) return;
+                const entry = {
+                    word: state.currentAnalysis.source,
+                    translation: state.currentAnalysis.translation,
+                    context: state.currentAnalysis.originalSentence || '',
+                    note: state.currentAnalysis.grammarNote || '',
+                    lang: state.learningLang,
+                    createdAt: Date.now()
+                };
+                const existingIdx = state.vocab.findIndex(v => v.word.toLowerCase() === entry.word.toLowerCase());
+                if (existingIdx >= 0) state.vocab[existingIdx] = entry;
+                else state.vocab.unshift(entry);
+
+                localStorage.setItem('lexipage_vocab', JSON.stringify(state.vocab));
+                renderVocabList();
+                renderPage();
+                if (window.cloudSync?.enabled) {
+                    await window.cloudSync.saveVocabItem(entry);
+                }
+                showToast(`Zapisano "${entry.word}" w słowniczku!`);
+            });
+
+            // Czytanie i tłumaczenie całej strony
+            $('read-page-tts-btn').addEventListener('click', () => {
+                speakText(state.pages[state.currentPage - 1] || '');
+            });
+            $('translate-page-btn').addEventListener('click', translateEntirePage);
+            $('close-page-translation').addEventListener('click', () => $('full-page-translation-box').classList.add('hidden'));
+
+            // Ustawienia i klucz API
+            const toggleSettings = () => $('settings-drawer').classList.toggle('hidden');
+            $('open-settings-btn').addEventListener('click', toggleSettings);
+            $('mob-nav-settings').addEventListener('click', toggleSettings);
 
             document.querySelectorAll('.theme-btn').forEach(btn => {
                 btn.addEventListener('click', () => applyTheme(btn.dataset.setTheme));
             });
+            $('font-dec').addEventListener('click', () => applyFontSize(state.fontSize - 2));
+            $('font-inc').addEventListener('click', () => applyFontSize(state.fontSize + 2));
 
-            document.getElementById('font-dec').addEventListener('click', () => applyFontSize(state.fontSize - 2));
-            document.getElementById('font-inc').addEventListener('click', () => applyFontSize(state.fontSize + 2));
-
-            document.getElementById('tap-mode-toggle').addEventListener('click', () => {
-                state.tapMode = state.tapMode === 'word_and_sentence' ? 'sentence_only' : 'word_and_sentence';
-                updateTapModeUI();
-                showToast(state.tapMode === 'word_and_sentence' ? 'Tryb: pojedyncze słowa + kontekst' : 'Tryb: całe zdania');
+            $('tap-mode-toggle').addEventListener('click', () => {
+                state.tapMode = state.tapMode === 'word_and_sentence' ? 'speak_first' : 'word_and_sentence';
+                localStorage.setItem('lexipage_tapmode', state.tapMode);
+                $('tap-mode-label').textContent = state.tapMode === 'word_and_sentence' ? 'Tłumacz słowo i zdanie' : 'Wymowa audio + tłumaczenie';
             });
 
-            document.getElementById('save-api-key-btn').addEventListener('click', async () => {
-                const val = document.getElementById('gemini-api-key-input').value.trim();
-                if (!val) {
-                    localStorage.removeItem(STORAGE_KEYS.API_KEY);
-                    updateApiKeyIndicator();
-                    showToast('Usunięto klucz API z tego urządzenia.');
-                    return;
-                }
-                localStorage.setItem(STORAGE_KEYS.API_KEY, val);
-                if (window.cloudSync?.saveApiKeyToCloud && window.cloudSync?.user) {
-                    await window.cloudSync.saveApiKeyToCloud(val);
-                    showToast('Klucz API zapisany i zsynchronizowany na wszystkie urządzenia!');
-                } else {
-                    showToast('Klucz API zapisany! Zaloguj Google, aby wysłać go na telefon/tablet.');
-                }
-                updateApiKeyIndicator();
-            });
-
-            document.getElementById('paste-api-key-btn')?.addEventListener('click', async () => {
+            $('paste-api-key-btn').addEventListener('click', async () => {
                 try {
-                    const clipText = await navigator.clipboard.readText();
-                    if (clipText && clipText.trim()) {
-                        document.getElementById('gemini-api-key-input').value = clipText.trim();
-                        document.getElementById('save-api-key-btn').click();
-                    } else {
-                        showToast('Schowek jest pusty — skopiuj najpierw klucz API.');
+                    const clip = await navigator.clipboard.readText();
+                    if (clip) {
+                        $('gemini-api-key-input').value = clip.trim();
+                        showToast('Wklejono ze schowka — kliknij „Zapisz”.');
                     }
-                } catch (e) {
-                    document.getElementById('gemini-api-key-input').focus();
-                    showToast('Przytrzymaj palec w polu obok i wybierz „Wklej”.');
+                } catch {
+                    showToast('Przytrzymaj pole obok i wybierz „Wklej”.');
                 }
             });
 
-            // Dolny pasek nawigacji mobilnej (Android / iPhone)
-            document.getElementById('mob-nav-trainer')?.addEventListener('click', () => {
-                document.getElementById('open-trainer-btn').click();
-            });
-            document.getElementById('mob-nav-library')?.addEventListener('click', () => {
-                document.getElementById('open-library-btn').click();
-            });
-            document.getElementById('mob-nav-vocab')?.addEventListener('click', () => {
-                document.getElementById('open-vocab-btn').click();
-            });
-            document.getElementById('mob-nav-settings')?.addEventListener('click', () => {
-                settingsDrawer.classList.toggle('hidden');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-            });
-            document.getElementById('file-upload-mobile')?.addEventListener('change', handleFileUpload);
-
-            const goPrev = () => {
-                if (state.currentPage > 1) {
-                    state.currentPage--;
-                    renderPage();
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
+            $('save-api-key-btn').addEventListener('click', async () => {
+                const val = $('gemini-api-key-input').value.trim();
+                state.userApiKey = val;
+                localStorage.setItem('lexipage_apikey', val);
+                updateApiWarningDots();
+                if (val && window.cloudSync?.enabled) {
+                    await window.cloudSync.saveApiKeyToCloud(val);
                 }
-            };
-            const goNext = () => {
-                if (state.currentPage < state.pages.length) {
-                    state.currentPage++;
-                    renderPage();
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                }
-            };
-
-            document.getElementById('prev-page-btn').addEventListener('click', goPrev);
-            document.getElementById('next-page-btn').addEventListener('click', goNext);
-            document.getElementById('bottom-prev-btn').addEventListener('click', goPrev);
-            document.getElementById('bottom-next-btn').addEventListener('click', goNext);
-
-            document.getElementById('page-number-input').addEventListener('change', (e) => {
-                const val = parseInt(e.target.value, 10);
-                if (val >= 1 && val <= state.pages.length) {
-                    state.currentPage = val;
-                    renderPage();
-                } else {
-                    e.target.value = state.currentPage;
-                }
+                showToast(val ? 'Zapisano klucz API Gemini!' : 'Wyczyszczono klucz API.');
             });
 
-            let touchStartX = 0;
-            let touchStartY = 0;
-            const readerCard = document.getElementById('reader-card');
-            readerCard.addEventListener('touchstart', (e) => {
-                touchStartX = e.changedTouches[0].screenX;
-                touchStartY = e.changedTouches[0].screenY;
-            }, { passive: true });
+            // Upload plików (Desktop + Mobile)
+            $('file-upload').addEventListener('change', (e) => handleFileUpload(e.target.files?.[0]));
+            $('file-upload-mobile').addEventListener('change', (e) => handleFileUpload(e.target.files?.[0]));
 
-            readerCard.addEventListener('touchend', (e) => {
-                const sel = window.getSelection();
-                if (sel && sel.toString().trim().length > 0) return;
-
-                const dx = e.changedTouches[0].screenX - touchStartX;
-                const dy = e.changedTouches[0].screenY - touchStartY;
-                if (Math.abs(dx) > 75 && Math.abs(dx) > Math.abs(dy) * 1.8) {
-                    if (dx < 0) goNext();
-                    else goPrev();
-                }
-            }, { passive: true });
-
-            document.getElementById('file-upload').addEventListener('change', handleFileUpload);
-
-            document.getElementById('read-page-tts-btn').addEventListener('click', () => {
-                const pageText = state.pages[state.currentPage - 1];
-                speakText(pageText, state.learningLang);
-                showToast('Czytam stronę na głos...');
-            });
-            document.getElementById('translate-page-btn').addEventListener('click', translateEntirePage);
-            document.getElementById('close-page-translation').addEventListener('click', () => {
-                document.getElementById('full-page-translation-box').classList.add('hidden');
-            });
-
-            document.getElementById('ai-speak-word-btn').addEventListener('click', () => {
-                if (state.currentAnalysis) speakText(state.currentAnalysis.word, state.learningLang);
-            });
-            document.getElementById('ai-speak-sentence-btn').addEventListener('click', () => {
-                if (state.currentAnalysis) speakText(state.currentAnalysis.contextSentence, state.learningLang);
-            });
-            document.getElementById('ai-save-word-btn').addEventListener('click', saveCurrentWordToVocab);
-            document.getElementById('close-tutor-mobile').addEventListener('click', closeTutorMobile);
-
-            document.addEventListener('selectionchange', handleTextSelection);
-            document.getElementById('translate-selection-btn').addEventListener('click', () => {
-                const selText = window.getSelection()?.toString().trim();
-                if (selText) {
-                    document.getElementById('selection-action-bar').classList.add('hidden');
-                    analyzeSelectionWithAI(selText, selText, true);
-                }
-            });
-            document.getElementById('speak-selection-btn').addEventListener('click', () => {
-                const selText = window.getSelection()?.toString().trim();
-                if (selText) speakText(selText, state.learningLang);
-            });
-
-            const vocabModal = document.getElementById('vocab-modal');
-            document.getElementById('open-vocab-btn').addEventListener('click', () => {
-                vocabModal.classList.remove('hidden');
+            // Modal Słowniczka i Fiszek
+            const openVocab = () => {
                 renderVocabList();
-            });
-            document.getElementById('close-vocab-modal').addEventListener('click', () => vocabModal.classList.add('hidden'));
-            document.getElementById('export-vocab-btn').addEventListener('click', exportVocabCSV);
+                renderFlashcard();
+                $('vocab-modal').classList.remove('hidden');
+            };
+            $('open-vocab-btn').addEventListener('click', openVocab);
+            $('mob-nav-vocab').addEventListener('click', openVocab);
+            $('close-vocab-modal').addEventListener('click', () => $('vocab-modal').classList.add('hidden'));
 
-            document.getElementById('tab-vocab-list').addEventListener('click', (e) => {
-                e.target.style.borderColor = 'var(--accent)';
-                e.target.style.color = 'var(--accent)';
-                const other = document.getElementById('tab-flashcards');
-                other.style.borderColor = 'transparent';
-                other.style.color = 'var(--text-secondary)';
-                document.getElementById('vocab-list-view').classList.remove('hidden');
-                document.getElementById('flashcards-view').classList.add('hidden');
-                renderVocabList();
+            $('tab-vocab-list').addEventListener('click', () => {
+                $('vocab-list-view').classList.remove('hidden');
+                $('flashcards-view').classList.add('hidden');
+                $('tab-vocab-list').style.borderColor = 'var(--accent)';
+                $('tab-vocab-list').style.color = 'var(--accent)';
+                $('tab-flashcards').style.borderColor = 'transparent';
+                $('tab-flashcards').style.color = 'var(--text-secondary)';
             });
 
-            document.getElementById('tab-flashcards').addEventListener('click', (e) => {
-                e.target.style.borderColor = 'var(--accent)';
-                e.target.style.color = 'var(--accent)';
-                const other = document.getElementById('tab-vocab-list');
-                other.style.borderColor = 'transparent';
-                other.style.color = 'var(--text-secondary)';
-                document.getElementById('vocab-list-view').classList.add('hidden');
-                document.getElementById('flashcards-view').classList.remove('hidden');
+            $('tab-flashcards').addEventListener('click', () => {
+                $('vocab-list-view').classList.add('hidden');
+                $('flashcards-view').classList.remove('hidden');
+                $('tab-flashcards').style.borderColor = 'var(--accent)';
+                $('tab-flashcards').style.color = 'var(--accent)';
+                $('tab-vocab-list').style.borderColor = 'transparent';
+                $('tab-vocab-list').style.color = 'var(--text-secondary)';
+                state.flashcardRevealed = false;
                 renderFlashcard();
             });
 
-            document.getElementById('flashcard-card').addEventListener('click', () => {
-                if (state.savedWords.length === 0) return;
-                state.flashcardRevealed = !state.flashcardRevealed;
-                document.getElementById('fc-back').classList.toggle('hidden', !state.flashcardRevealed);
-                document.getElementById('fc-hint').classList.toggle('hidden', state.flashcardRevealed);
-            });
-
-            document.getElementById('fc-prev-btn').addEventListener('click', () => { state.flashcardIndex--; renderFlashcard(); });
-            document.getElementById('fc-next-btn').addEventListener('click', () => { state.flashcardIndex++; renderFlashcard(); });
-            document.getElementById('fc-speak-btn').addEventListener('click', () => {
-                const item = state.savedWords[state.flashcardIndex];
-                if (item) speakText(item.word, item.language);
-            });
-
-            document.getElementById('google-auth-btn').addEventListener('click', async () => {
-                if (!window.cloudSync?.enabled) {
-                    showToast('Logowanie Google wymaga uruchomienia aplikacji pod adresem HTTP/HTTPS.');
+            $('vocab-items-container').addEventListener('click', async (e) => {
+                const speakBtn = e.target.closest('[data-speak-idx]');
+                if (speakBtn) {
+                    const item = state.vocab[parseInt(speakBtn.dataset.speakIdx, 10)];
+                    if (item) speakText(item.word, item.lang || state.learningLang);
                     return;
                 }
-                const user = window.cloudSync.user;
-                try {
-                    if (user && !user.isAnonymous) {
-                        await window.cloudSync.signOutUser();
-                        showToast('Wylogowano z konta Google.');
-                    } else {
-                        await window.cloudSync.signInGoogle();
+                const delBtn = e.target.closest('[data-del-idx]');
+                if (delBtn) {
+                    const idx = parseInt(delBtn.dataset.delIdx, 10);
+                    const removed = state.vocab.splice(idx, 1)[0];
+                    localStorage.setItem('lexipage_vocab', JSON.stringify(state.vocab));
+                    renderVocabList();
+                    renderPage();
+                    if (removed?.id && window.cloudSync?.enabled) {
+                        await window.cloudSync.deleteVocabItem(removed.id);
                     }
-                } catch (e) {
-                    showToast('Nie udało się zalogować przez Google.');
                 }
             });
 
-            const libraryModal = document.getElementById('library-modal');
-            document.getElementById('open-library-btn').addEventListener('click', () => libraryModal.classList.remove('hidden'));
-            document.getElementById('close-library-modal').addEventListener('click', () => libraryModal.classList.add('hidden'));
+            $('flashcard-card').addEventListener('click', () => {
+                state.flashcardRevealed = !state.flashcardRevealed;
+                renderFlashcard();
+            });
+            $('fc-prev-btn').addEventListener('click', () => {
+                state.flashcardIndex--;
+                state.flashcardRevealed = false;
+                renderFlashcard();
+            });
+            $('fc-next-btn').addEventListener('click', () => {
+                state.flashcardIndex++;
+                state.flashcardRevealed = false;
+                renderFlashcard();
+            });
+            $('fc-speak-btn').addEventListener('click', () => {
+                const item = state.vocab[state.flashcardIndex];
+                if (item) speakText(item.word, item.lang || state.learningLang);
+            });
 
-            const setLibTab = (activeId) => {
-                ['tab-lib-books', 'tab-lib-url', 'tab-lib-paste'].forEach(id => {
-                    const btn = document.getElementById(id);
-                    const isAct = id === activeId;
-                    btn.style.borderColor = isAct ? 'var(--accent)' : 'transparent';
-                    btn.style.color = isAct ? 'var(--accent)' : 'var(--text-secondary)';
+            $('export-vocab-btn').addEventListener('click', () => {
+                if (!state.vocab.length) return showToast('Brak słówek do eksportu.');
+                const csv = 'Słowo;Tłumaczenie;Kontekst;Język\n' + state.vocab.map(v => `"${v.word}";"${v.translation}";"${(v.context || '').replace(/"/g, '""')}";"${v.lang || state.learningLang}"`).join('\n');
+                const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = `LexiPage_Slowniczek_${state.learningLang}.csv`;
+                a.click();
+            });
+
+            // Modal Biblioteki
+            const openLibrary = () => $('library-modal').classList.remove('hidden');
+            $('open-library-btn').addEventListener('click', openLibrary);
+            $('mob-nav-library').addEventListener('click', openLibrary);
+            $('close-library-modal').addEventListener('click', () => $('library-modal').classList.add('hidden'));
+
+            const switchLibTab = (tab) => {
+                ['books', 'url', 'paste'].forEach(t => {
+                    $(`lib-${t}-view`).classList.toggle('hidden', t !== tab);
+                    $(`tab-lib-${t}`).style.borderColor = t === tab ? 'var(--accent)' : 'transparent';
+                    $(`tab-lib-${t}`).style.color = t === tab ? 'var(--accent)' : 'var(--text-secondary)';
                 });
-                document.getElementById('lib-books-view').classList.toggle('hidden', activeId !== 'tab-lib-books');
-                document.getElementById('lib-url-view').classList.toggle('hidden', activeId !== 'tab-lib-url');
-                document.getElementById('lib-paste-view').classList.toggle('hidden', activeId !== 'tab-lib-paste');
             };
-            document.getElementById('tab-lib-books').addEventListener('click', () => setLibTab('tab-lib-books'));
-            document.getElementById('tab-lib-url').addEventListener('click', () => setLibTab('tab-lib-url'));
-            document.getElementById('tab-lib-paste').addEventListener('click', () => setLibTab('tab-lib-paste'));
+            $('tab-lib-books').addEventListener('click', () => switchLibTab('books'));
+            $('tab-lib-url').addEventListener('click', () => switchLibTab('url'));
+            $('tab-lib-paste').addEventListener('click', () => switchLibTab('paste'));
 
-            document.getElementById('gutendex-search-btn').addEventListener('click', searchGutendexBooks);
-            document.getElementById('fetch-url-btn').addEventListener('click', fetchArticleFromUrl);
-            document.getElementById('load-pasted-text-btn').addEventListener('click', () => {
-                const title = document.getElementById('paste-title-input').value.trim() || 'Własny tekst';
-                const content = document.getElementById('paste-content-input').value.trim();
-                if (!content) return;
-                state.docTitle = title;
-                state.pages = splitTextIntoPages(content, 230);
+            $('gutendex-search-btn').addEventListener('click', searchGutendex);
+            $('gutendex-results').addEventListener('click', (e) => {
+                const btn = e.target.closest('.load-gutenberg-btn');
+                if (btn) loadBookFromUrl(btn.dataset.bookUrl, btn.dataset.bookTitle);
+            });
+            $('fetch-url-btn').addEventListener('click', () => {
+                const url = $('article-url-input').value.trim();
+                if (url) loadBookFromUrl(url, new URL(url).hostname);
+            });
+            $('load-pasted-text-btn').addEventListener('click', () => {
+                const content = $('paste-content-input').value.trim();
+                if (!content) return showToast('Wklej najpierw tekst.');
+                state.docTitle = $('paste-title-input').value.trim() || 'Własny tekst';
+                state.pages = splitTextIntoPages(content);
                 state.currentPage = 1;
-                saveCurrentDocToLocal();
-                libraryModal.classList.add('hidden');
+                $('library-modal').classList.add('hidden');
                 renderPage();
-                showToast(`Otwarto: ${title}`);
             });
 
-            const searchModal = document.getElementById('book-search-modal');
-            document.getElementById('open-book-search-btn').addEventListener('click', () => {
-                searchModal.classList.remove('hidden');
-                document.getElementById('book-search-input').focus();
+            // Modal Wyszukiwania w książce
+            $('open-book-search-btn').addEventListener('click', () => {
+                $('book-search-modal').classList.remove('hidden');
+                $('book-search-input').focus();
             });
-            document.getElementById('close-book-search-modal').addEventListener('click', () => searchModal.classList.add('hidden'));
-            document.getElementById('book-search-input').addEventListener('input', (e) => searchInCurrentBook(e.target.value));
-
-            const trainerModal = document.getElementById('trainer-modal');
-            document.getElementById('open-trainer-btn').addEventListener('click', () => trainerModal.classList.remove('hidden'));
-            document.getElementById('close-trainer-modal').addEventListener('click', () => trainerModal.classList.add('hidden'));
-
-            const setTrainerTab = (activeId) => {
-                ['tab-tr-phrases', 'tab-tr-chat', 'tab-tr-grammar'].forEach(id => {
-                    const btn = document.getElementById(id);
-                    const isAct = id === activeId;
-                    btn.style.borderColor = isAct ? 'var(--accent)' : 'transparent';
-                    btn.style.color = isAct ? 'var(--accent)' : 'var(--text-secondary)';
+            $('close-book-search-modal').addEventListener('click', () => $('book-search-modal').classList.add('hidden'));
+            $('book-search-input').addEventListener('input', (e) => {
+                const q = e.target.value.trim().toLowerCase();
+                const box = $('book-search-results');
+                if (q.length < 2) {
+                    box.innerHTML = '';
+                    return;
+                }
+                const matches = [];
+                state.pages.forEach((pText, i) => {
+                    const idx = pText.toLowerCase().indexOf(q);
+                    if (idx !== -1) {
+                        const snippet = pText.slice(Math.max(0, idx - 45), Math.min(pText.length, idx + 85));
+                        matches.push({ page: i + 1, snippet });
+                    }
                 });
-                document.getElementById('tr-phrases-view').classList.toggle('hidden', activeId !== 'tab-tr-phrases');
-                document.getElementById('tr-chat-view').classList.toggle('hidden', activeId !== 'tab-tr-chat');
-                document.getElementById('tr-grammar-view').classList.toggle('hidden', activeId !== 'tab-tr-grammar');
+                box.innerHTML = matches.length ? matches.map(m => `
+                    <button data-jump-page="${m.page}" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="w-full text-left p-3 rounded-xl border text-xs hover:opacity-85">
+                        <span style="color: var(--accent);" class="font-bold">Strona ${m.page}:</span> ...${m.snippet}...
+                    </button>
+                `).join('') : '<p class="text-xs opacity-60 text-center py-4">Brak wyników w książce.</p>';
+            });
+            $('book-search-results').addEventListener('click', (e) => {
+                const btn = e.target.closest('[data-jump-page]');
+                if (btn) {
+                    $('book-search-modal').classList.add('hidden');
+                    goToPage(parseInt(btn.dataset.jumpPage, 10));
+                }
+            });
+
+            // Modal Trenera AI
+            const openTrainer = () => $('trainer-modal').classList.remove('hidden');
+            $('open-trainer-btn').addEventListener('click', openTrainer);
+            $('mob-nav-trainer').addEventListener('click', openTrainer);
+            $('close-trainer-modal').addEventListener('click', () => $('trainer-modal').classList.add('hidden'));
+
+            const switchTrainerTab = (tab) => {
+                ['phrases', 'chat', 'grammar'].forEach(t => {
+                    $(`tr-${t}-view`).classList.toggle('hidden', t !== tab);
+                    $(`tab-tr-${t}`).style.borderColor = t === tab ? 'var(--accent)' : 'transparent';
+                    $(`tab-tr-${t}`).style.color = t === tab ? 'var(--accent)' : 'var(--text-secondary)';
+                });
             };
-            document.getElementById('tab-tr-phrases').addEventListener('click', () => setTrainerTab('tab-tr-phrases'));
-            document.getElementById('tab-tr-chat').addEventListener('click', () => setTrainerTab('tab-tr-chat'));
-            document.getElementById('tab-tr-grammar').addEventListener('click', () => setTrainerTab('tab-tr-grammar'));
+            $('tab-tr-phrases').addEventListener('click', () => switchTrainerTab('phrases'));
+            $('tab-tr-chat').addEventListener('click', () => switchTrainerTab('chat'));
+            $('tab-tr-grammar').addEventListener('click', () => switchTrainerTab('grammar'));
 
             document.querySelectorAll('.tr-topic-btn').forEach(btn => {
-                btn.addEventListener('click', () => generateTrainerPhrases(btn.dataset.topic));
+                btn.addEventListener('click', async () => {
+                    const topic = btn.dataset.topic;
+                    const list = $('tr-phrases-list');
+                    list.innerHTML = '<p class="text-xs text-center py-6 opacity-75">Generuję potoczne zwroty przez Gemini AI...</p>';
+                    try {
+                        const prompt = `Podaj 6 naturalnych, autentycznych wyrażeń z języka (${state.learningLang}) na temat "${topic}" wraz z polskim tłumaczeniem. Zwróć tablicę JSON: [{"phrase":"...","translation":"...","note":"..."}]`;
+                        const items = await callGemini(prompt, true);
+                        list.innerHTML = items.map(it => `
+                            <div style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="p-3.5 rounded-2xl border flex items-start justify-between gap-3">
+                                <div>
+                                    <p class="text-xs font-bold">${it.phrase}</p>
+                                    <p style="color: var(--accent);" class="text-xs font-semibold mt-0.5">${it.translation}</p>
+                                    ${it.note ? `<p style="color: var(--text-secondary);" class="text-[11px] mt-1">${it.note}</p>` : ''}
+                                </div>
+                                <button data-say="${it.phrase.replace(/"/g, '&quot;')}" style="background-color: var(--bg-surface);" class="say-phrase-btn touch-target rounded-xl border border-white/10 shrink-0">
+                                    <i data-lucide="volume-2" class="w-4 h-4" style="color: var(--accent);"></i>
+                                </button>
+                            </div>
+                        `).join('');
+                        if (window.lucide) lucide.createIcons();
+                    } catch (err) {
+                        list.innerHTML = `<p class="text-xs text-red-400 text-center py-4">${err.message}</p>`;
+                    }
+                });
             });
-            document.getElementById('tr-chat-send-btn').addEventListener('click', sendTrainerChatMessage);
-            document.getElementById('tr-chat-input').addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') sendTrainerChatMessage();
-            });
-            document.getElementById('tr-grammar-btn').addEventListener('click', explainGrammarQuery);
-        }
 
-        function init() {
-            try {
-                const urlParams = new URLSearchParams(window.location.search);
-                const keyFromUrl = urlParams.get('key');
-                if (keyFromUrl && keyFromUrl.trim().startsWith('AIza')) {
-                    localStorage.setItem(STORAGE_KEYS.API_KEY, keyFromUrl.trim());
-                    window.history.replaceState({}, document.title, window.location.pathname);
+            $('tr-phrases-list').addEventListener('click', (e) => {
+                const btn = e.target.closest('.say-phrase-btn');
+                if (btn) speakText(btn.dataset.say);
+            });
+
+            $('tr-chat-send-btn').addEventListener('click', async () => {
+                const input = $('tr-chat-input');
+                const msg = input.value.trim();
+                if (!msg) return;
+                input.value = '';
+                const box = $('tr-chat-messages');
+                box.innerHTML += `<div style="background-color: var(--accent); color: #fff;" class="p-3 rounded-2xl text-xs max-w-[85%] ml-auto">${msg}</div>`;
+                box.scrollTop = box.scrollHeight;
+
+                try {
+                    const prompt = `Rozmawiasz z użytkownikiem po ${state.learningLang}. Odpowiedz naturalnie w tym języku (2-3 zdania), a na końcu w nawiasie po polsku podaj krótką korektę językową jeśli była potrzebna.\nWiadomość użytkownika: "${msg}"`;
+                    const reply = await callGemini(prompt, false);
+                    box.innerHTML += `<div style="background-color: var(--bg-elevated);" class="p-3.5 rounded-2xl text-xs max-w-[85%] whitespace-pre-line">${reply}</div>`;
+                    box.scrollTop = box.scrollHeight;
+                } catch (err) {
+                    showToast(err.message);
                 }
-            } catch (e) {}
+            });
 
-            loadLocalState();
-            updateApiKeyIndicator();
-            applyTheme(state.theme);
-            applyFontSize(state.fontSize);
-            updateTapModeUI();
-            updateVocabBadge();
-
-            document.getElementById('learning-lang-select').value = state.learningLang;
-            document.getElementById('tutor-lang-subtitle').textContent = `Kontekstowe wyjaśnienie • ${state.learningLang} → Polski`;
-            document.getElementById('trainer-subtitle').textContent = `Praktyczne rozmowy i potoczne zwroty • ${state.learningLang}`;
-
-            setupEventListeners();
-            renderPage();
-            lucide.createIcons();
-
-            if ('speechSynthesis' in window) {
-                window.speechSynthesis.getVoices();
-            }
+            $('tr-grammar-btn').addEventListener('click', async () => {
+                const q = $('tr-grammar-input').value.trim();
+                if (!q) return;
+                const resBox = $('tr-grammar-result');
+                resBox.classList.remove('hidden');
+                resBox.textContent = 'Analizuję zagadnienie gramatyczne...';
+                try {
+                    const prompt = `Wyjaśnij jasno i zwięźle po polsku zagadnienie z języka (${state.learningLang}) z praktycznymi przykładami: "${q}"`;
+                    resBox.textContent = await callGemini(prompt, false);
+                } catch (err) {
+                    resBox.textContent = err.message;
+                }
+            });
         }
 
         window.addEventListener('DOMContentLoaded', init);
