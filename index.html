@@ -195,6 +195,14 @@
 
             <!-- Prawa strona: Szukaj + Google + przyciski na tablet/PC -->
             <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button id="quick-toggle-gt-btn" style="background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent);" class="touch-target px-2.5 rounded-xl border text-xs font-bold gap-1 hover:opacity-85 transition" title="Włącz lub wyłącz Google Translate">
+                    <span>GT: ON</span>
+                </button>
+
+                <button id="quick-toggle-ai-btn" style="background-color: var(--bg-elevated); border-color: var(--border-color); color: var(--text-secondary);" class="touch-target px-2.5 rounded-xl border text-xs font-bold gap-1 hover:opacity-85 transition" title="Włącz lub wyłącz automatyczne AI">
+                    <span>AI: OFF</span>
+                </button>
+
                 <button id="toggle-sound-btn" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="touch-target px-2.5 rounded-xl border text-xs font-semibold gap-1.5 hover:opacity-85 transition" title="Włącz lub wycisz dźwięk lektora">
                     <i id="sound-status-icon" data-lucide="volume-2" class="w-4 h-4" style="color: var(--accent);"></i>
                     <span id="sound-status-label" class="hidden xl:inline">Dźwięk</span>
@@ -298,6 +306,24 @@
                     <button id="tap-mode-toggle" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="px-3 py-2 rounded-lg border text-xs font-semibold flex items-center gap-1.5">
                         <i data-lucide="pointer" class="w-3.5 h-3.5" style="color: var(--accent);"></i>
                         <span id="tap-mode-label">Tłumacz słowo i zdanie</span>
+                    </button>
+                </div>
+
+                <!-- Tryb oszczędny / Google Translate przy braku tokenów -->
+                <div class="flex items-center gap-2">
+                    <span style="color: var(--text-secondary);" class="text-xs font-medium">Tłumaczenia:</span>
+                    <button id="translation-enabled-toggle" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="px-3 py-2 rounded-lg border text-xs font-semibold flex items-center gap-1.5" title="Całkowicie włącza lub wyłącza tłumaczenia AI i Google Translate">
+                        <i data-lucide="power" class="w-3.5 h-3.5" style="color: var(--accent);"></i>
+                        <span id="translation-enabled-label">Włączone</span>
+                    </button>
+                </div>
+
+                <!-- Tryb oszczędny / Google Translate przy braku tokenów -->
+                <div class="flex items-center gap-2">
+                    <span style="color: var(--text-secondary);" class="text-xs font-medium">Silnik:</span>
+                    <button id="engine-mode-toggle" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="px-3 py-2 rounded-lg border text-xs font-semibold flex items-center gap-1.5" title="Przełącz między AI z zapasem Google Translate a samym Google Translate">
+                        <i data-lucide="cpu" class="w-3.5 h-3.5" style="color: var(--accent);"></i>
+                        <span id="engine-mode-label">AI + zapas Google Translate</span>
                     </button>
                 </div>
             </div>
@@ -446,7 +472,7 @@
                 <!-- Loader AI -->
                 <div id="tutor-loader" class="hidden py-10 flex flex-col items-center justify-center gap-3">
                     <div class="w-7 h-7 border-3 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
-                    <p style="color: var(--text-secondary);" class="text-xs font-medium">Analizuję kontekst z Gemini AI...</p>
+                    <p id="tutor-loader-text" style="color: var(--text-secondary);" class="text-xs font-medium">Tłumaczę słowo...</p>
                 </div>
 
                 <!-- Wynik tłumaczenia i analizy AI -->
@@ -481,29 +507,39 @@
 
                     <!-- Tłumaczenie całego zdania kontekstowego -->
                     <div style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="p-4 rounded-2xl border space-y-2">
-                        <div class="flex items-center justify-between">
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
                             <span style="color: var(--text-secondary);" class="text-[11px] uppercase font-semibold tracking-wider">Zdanie z książki</span>
-                            <button id="ai-speak-sentence-btn" style="color: var(--accent);" class="text-xs font-semibold flex items-center gap-1 hover:underline py-1">
-                                <i data-lucide="play-circle" class="w-4 h-4"></i> Odsłuchaj zdanie
-                            </button>
+                            <div class="flex items-center gap-2">
+                                <button type="button" id="ai-translate-sentence-btn" style="background-color: var(--bg-surface); border-color: var(--border-color); color: var(--accent);" class="px-2.5 py-1 rounded-lg border text-[11px] font-bold hover:opacity-85 transition">
+                                    Przetłumacz całe zdanie
+                                </button>
+                                <button id="ai-speak-sentence-btn" style="color: var(--accent);" class="text-xs font-semibold flex items-center gap-1 hover:underline py-1">
+                                    <i data-lucide="play-circle" class="w-4 h-4"></i> Odsłuchaj
+                                </button>
+                            </div>
                         </div>
                         <p id="ai-original-sentence" class="text-xs italic leading-relaxed opacity-90"></p>
-                        <p id="ai-sentence-translation" class="text-sm font-medium leading-relaxed pt-1"></p>
+                        <p id="ai-sentence-translation" class="hidden text-sm font-medium leading-relaxed pt-1"></p>
                     </div>
 
                     <!-- Wyjaśnienie gramatyczne i kulturowe -->
                     <div style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="p-4 rounded-2xl border space-y-1.5">
-                        <span style="color: var(--text-secondary);" class="text-[11px] uppercase font-semibold tracking-wider flex items-center gap-1">
-                            <i data-lucide="graduation-cap" class="w-3.5 h-3.5" style="color: var(--accent);"></i> Wskazówka językowa
-                        </span>
+                        <div class="flex items-center justify-between gap-2">
+                            <span style="color: var(--text-secondary);" class="text-[11px] uppercase font-semibold tracking-wider flex items-center gap-1">
+                                <i data-lucide="graduation-cap" class="w-3.5 h-3.5" style="color: var(--accent);"></i> Wskazówka językowa
+                            </span>
+                            <button type="button" id="ai-deep-explain-btn" style="background-color: var(--accent); color: #fff;" class="px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 hover:opacity-90 transition" title="Pobierz szczegółowe wyjaśnienie kontekstu, gramatyki i przykładu z AI">
+                                <i data-lucide="sparkles" class="w-3 h-3"></i>
+                                <span>Wyjaśnij z AI</span>
+                            </button>
+                        </div>
                         <p id="ai-grammar-note" style="color: var(--text-secondary);" class="text-xs leading-relaxed"></p>
                     </div>
 
                     <!-- Dodatkowy przykład użycia -->
-                    <div style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="p-4 rounded-2xl border space-y-1.5">
-                        <span style="color: var(--text-secondary);" class="text-[11px] uppercase font-semibold tracking-wider">Przykład z życia</span>
-                        <p id="ai-example-target" class="text-xs font-semibold"></p>
-                        <p id="ai-example-polish" style="color: var(--text-secondary);" class="text-xs"></p>
+                    <div style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="p-4 rounded-2xl border space-y-2">
+                        <span style="color: var(--text-secondary);" class="text-[11px] uppercase font-semibold tracking-wider">Przykładowe zdania w użyciu</span>
+                        <div id="ai-examples-list" class="space-y-2.5"></div>
                     </div>
 
                 </div>
@@ -665,14 +701,26 @@
 
             <div class="p-4 sm:p-6 overflow-y-auto flex-1">
                 <div id="tr-phrases-view" class="space-y-4">
-                    <div class="flex flex-wrap gap-2">
-                        <button data-topic="W sklepie i kawiarni" class="tr-topic-btn px-3 py-2 rounded-xl text-xs font-semibold border border-white/10" style="background-color: var(--bg-elevated);">☕ W sklepie i kawiarni</button>
-                        <button data-topic="W pracy i na budowie" class="tr-topic-btn px-3 py-2 rounded-xl text-xs font-semibold border border-white/10" style="background-color: var(--bg-elevated);">🛠️ W pracy</button>
-                        <button data-topic="Potoczne slangi i skróty" class="tr-topic-btn px-3 py-2 rounded-xl text-xs font-semibold border border-white/10" style="background-color: var(--bg-elevated);">💬 Slang i skróty</button>
-                        <button data-topic="U lekarza i w urzędzie" class="tr-topic-btn px-3 py-2 rounded-xl text-xs font-semibold border border-white/10" style="background-color: var(--bg-elevated);">🏥 U lekarza</button>
+                    <div style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="p-3.5 rounded-2xl border space-y-2">
+                        <label for="tr-custom-word-input" class="text-xs font-bold block">Generuj potoczne zdania i wyrażenia ze wpisanym słowem:</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="tr-custom-word-input" placeholder="Wpisz słowo (np. gå, tid, ta, holde, se)..." style="background-color: var(--bg-surface); border-color: var(--border-color);" class="flex-1 px-3.5 py-2.5 rounded-xl border text-xs focus:outline-none">
+                            <button type="button" id="tr-custom-word-btn" style="background-color: var(--accent); color: #fff;" class="px-4 py-2.5 rounded-xl text-xs font-bold shrink-0">Generuj</button>
+                        </div>
                     </div>
+
+                    <div>
+                        <p style="color: var(--text-secondary);" class="text-[11px] font-semibold uppercase tracking-wider mb-2">Lub wybierz sytuację z życia:</p>
+                        <div class="flex flex-wrap gap-2">
+                            <button data-topic="W sklepie i kawiarni" class="tr-topic-btn px-3 py-2 rounded-xl text-xs font-semibold border border-white/10" style="background-color: var(--bg-elevated);">☕ W sklepie i kawiarni</button>
+                            <button data-topic="W pracy i na budowie" class="tr-topic-btn px-3 py-2 rounded-xl text-xs font-semibold border border-white/10" style="background-color: var(--bg-elevated);">🛠️ W pracy</button>
+                            <button data-topic="Potoczne slangi i skróty" class="tr-topic-btn px-3 py-2 rounded-xl text-xs font-semibold border border-white/10" style="background-color: var(--bg-elevated);">💬 Slang i skróty</button>
+                            <button data-topic="U lekarza i w urzędzie" class="tr-topic-btn px-3 py-2 rounded-xl text-xs font-semibold border border-white/10" style="background-color: var(--bg-elevated);">🏥 U lekarza</button>
+                        </div>
+                    </div>
+
                     <div id="tr-phrases-list" class="space-y-2.5">
-                        <p style="color: var(--text-secondary);" class="text-xs text-center py-6">Wybierz temat powyżej, aby wygenerować zestaw naturalnych wyrażeń z wymową audio.</p>
+                        <p style="color: var(--text-secondary);" class="text-xs text-center py-6">Wpisz dowolne słowo powyżej lub kliknij kategorię, aby zobaczyć potoczne zdania z wymową audio.</p>
                     </div>
                 </div>
 
@@ -688,9 +736,23 @@
                     </div>
                 </div>
 
-                <div id="tr-grammar-view" class="hidden space-y-3">
+                <div id="tr-grammar-view" class="hidden space-y-4">
+                    <div>
+                        <p style="color: var(--text-secondary);" class="text-[11px] font-semibold uppercase tracking-wider mb-2">Wybierz temat gramatyczny lub czas:</p>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" data-grammar-topic="Czas teraźniejszy (Presens) — budowa, końcówki i wyjątki" class="tr-grammar-topic-btn px-3 py-2 rounded-xl text-xs font-semibold border border-white/10" style="background-color: var(--bg-elevated);">⏱️ Czas teraźniejszy (Presens)</button>
+                            <button type="button" data-grammar-topic="Czas przeszły prosty (Preteritum) — kiedy używać i jak tworzyć" class="tr-grammar-topic-btn px-3 py-2 rounded-xl text-xs font-semibold border border-white/10" style="background-color: var(--bg-elevated);">⏪ Czas przeszły (Preteritum)</button>
+                            <button type="button" data-grammar-topic="Czas przeszły złożony (Perfektum / Presens Perfektum) — różnica względem Preteritum" class="tr-grammar-topic-btn px-3 py-2 rounded-xl text-xs font-semibold border border-white/10" style="background-color: var(--bg-elevated);">📌 Czas Perfektum</button>
+                            <button type="button" data-grammar-topic="Czas przyszły (Futurum: skal, vil, kommer til å) — różnice w użyciu" class="tr-grammar-topic-btn px-3 py-2 rounded-xl text-xs font-semibold border border-white/10" style="background-color: var(--bg-elevated);">⏩ Czas przyszły (Futurum)</button>
+                            <button type="button" data-grammar-topic="Szyk zdania i zasada V2 (czasownik na 2. miejscu) oraz szyk w zdaniu podrzędnym" class="tr-grammar-topic-btn px-3 py-2 rounded-xl text-xs font-semibold border border-white/10" style="background-color: var(--bg-elevated);">🧩 Szyk zdania (zasada V2)</button>
+                            <button type="button" data-grammar-topic="Rodzajniki (en, ei, et) oraz forma określona i liczba mnoga rzeczowników" class="tr-grammar-topic-btn px-3 py-2 rounded-xl text-xs font-semibold border border-white/10" style="background-color: var(--bg-elevated);">📚 Rodzajniki i rzeczowniki</button>
+                            <button type="button" data-grammar-topic="Przyimki miejsca i czasu (på, i, til, av, om, for) — najczęstsze pułapki" class="tr-grammar-topic-btn px-3 py-2 rounded-xl text-xs font-semibold border border-white/10" style="background-color: var(--bg-elevated);">🧭 Przyimki (på / i / til)</button>
+                            <button type="button" data-grammar-topic="Czasowniki modalne (kan, vil, skal, må, bør) — znaczenie i przykłady" class="tr-grammar-topic-btn px-3 py-2 rounded-xl text-xs font-semibold border border-white/10" style="background-color: var(--bg-elevated);">🔑 Czasowniki modalne</button>
+                        </div>
+                    </div>
+
                     <div class="flex gap-2">
-                        <input type="text" id="tr-grammar-input" placeholder="Wpisz pytanie lub zdanie do sprawdzenia (np. Kiedy użyć 'på' a kiedy 'i'?)" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="flex-1 px-3.5 py-2.5 rounded-xl border text-xs focus:outline-none">
+                        <input type="text" id="tr-grammar-input" placeholder="Lub wpisz własne pytanie gramatyczne / zdanie do sprawdzenia..." style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="flex-1 px-3.5 py-2.5 rounded-xl border text-xs focus:outline-none">
                         <button id="tr-grammar-btn" style="background-color: var(--accent); color: #fff;" class="px-4 py-2.5 rounded-xl text-xs font-bold shrink-0">Wyjaśnij</button>
                     </div>
                     <div id="tr-grammar-result" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="hidden p-4 rounded-2xl border text-xs leading-relaxed whitespace-pre-line"></div>
@@ -720,9 +782,15 @@
             measurementId: "G-DXKF75RDTX"
         };
 
+        let customFirebaseOverride = null;
+        try {
+            const savedFb = localStorage.getItem('lexipage_firebase_override');
+            if (savedFb) customFirebaseOverride = JSON.parse(savedFb);
+        } catch (_) {}
+
         const firebaseConfig = (typeof __firebase_config !== 'undefined' && __firebase_config)
             ? JSON.parse(__firebase_config)
-            : defaultFirebaseConfig;
+            : (customFirebaseOverride || defaultFirebaseConfig);
 
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'lexipage-app';
 
@@ -864,7 +932,8 @@
         }
 
         const apiKey = "";
-        const MODEL_NAME = "gemini-2.5-flash-preview-09-2025";
+        const MODEL_NAME = "gemini-3.5-flash-lite";
+        const FALLBACK_MODEL_NAME = "gemini-3.8-flash";
 
         const SAMPLE_BOOK = {
             title: "Hyttetur i Jotunheimen",
@@ -882,11 +951,22 @@
             "Polski": "pl-PL"
         };
 
+        const LANG_GT_CODES = {
+            "Norweski": "no",
+            "Hiszpański": "es",
+            "Angielski": "en",
+            "Niemiecki": "de",
+            "Polski": "pl"
+        };
+
         const state = {
             learningLang: localStorage.getItem('lexipage_lang') || 'Norweski',
             theme: localStorage.getItem('lexipage_theme') || 'dark',
             fontSize: parseInt(localStorage.getItem('lexipage_fontsize') || '18', 10),
-            tapMode: localStorage.getItem('lexipage_tapmode') || 'word_and_sentence',
+            tapMode: localStorage.getItem('lexipage_tapmode') || 'word_first',
+            engineMode: localStorage.getItem('lexipage_enginemode') || 'gt_default',
+            gtEnabled: localStorage.getItem('lexipage_gt_enabled') !== 'false',
+            aiEnabled: localStorage.getItem('lexipage_ai_enabled') === 'true',
             soundEnabled: localStorage.getItem('lexipage_sound') !== 'false',
             userApiKey: localStorage.getItem('lexipage_apikey') || '',
             docTitle: SAMPLE_BOOK.title,
@@ -911,7 +991,11 @@
         }
 
         function getActiveApiKey() {
-            return (state.userApiKey || apiKey || '').trim();
+            return (state.userApiKey || apiKey || '').trim().replace(/\s+/g, '');
+        }
+
+        function isLikelyFirebaseKey(k) {
+            return Boolean(k) && k === defaultFirebaseConfig?.apiKey;
         }
 
         function updateApiWarningDots() {
@@ -980,34 +1064,102 @@
         async function callGemini(promptText, expectJson = true) {
             const key = getActiveApiKey();
             if (!key) {
-                $('settings-drawer')?.classList.remove('hidden');
-                updateApiWarningDots();
-                throw new Error('Brak klucza API Gemini — kliknij Opcje i wklej swój darmowy klucz.');
+                throw new Error('Brak klucza API Gemini (tryb zapasowy Google Translate aktywny).');
+            }
+            if (isLikelyFirebaseKey(key)) {
+                throw new Error('Wklejony klucz wygląda na klucz Firebase, a nie Gemini AI Studio.');
             }
 
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${encodeURIComponent(key)}`;
-            const body = {
-                contents: [{ parts: [{ text: promptText }] }],
-                generationConfig: expectJson ? { responseMimeType: "application/json" } : {}
-            };
+            const modelsToTry = [MODEL_NAME, FALLBACK_MODEL_NAME];
+            let lastError = null;
 
-            const res = await fetch(url, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body)
-            });
+            for (const modelId of modelsToTry) {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${encodeURIComponent(key)}`;
+                const body = {
+                    contents: [{ parts: [{ text: promptText }] }],
+                    generationConfig: expectJson ? { responseMimeType: "application/json" } : {}
+                };
 
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+
+                if (!res.ok) {
+                    const errData = await res.json().catch(() => ({}));
+                    const apiMsg = errData?.error?.message || `Błąd API Gemini (${res.status})`;
+                    if (res.status === 404 && modelId !== modelsToTry[modelsToTry.length - 1]) {
+                        lastError = new Error(apiMsg);
+                        continue;
+                    }
+                    throw new Error(apiMsg);
+                }
+
+                const data = await res.json();
+                const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                if (!expectJson) return rawText;
+
+                const cleaned = rawText.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+                return JSON.parse(cleaned);
+            }
+
+            throw lastError || new Error('Nie udało się połączyć z modelem Gemini.');
+        }
+
+        async function translateViaGoogleTranslate(text, sourceLangName = state.learningLang, targetLang = 'pl') {
+            const cleanText = (text || '').trim();
+            if (!cleanText) return '';
+            const sl = LANG_GT_CODES[sourceLangName] || 'auto';
+            const endpoint = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(cleanText)}`;
+            const res = await fetch(endpoint);
             if (!res.ok) {
-                const errData = await res.json().catch(() => ({}));
-                throw new Error(errData?.error?.message || `Błąd API Gemini (${res.status})`);
+                throw new Error('Nie udało się połączyć z Google Translate.');
+            }
+            const data = await res.json();
+            if (Array.isArray(data) && Array.isArray(data[0])) {
+                return data[0].map(part => Array.isArray(part) ? (part[0] || '') : '').join('').trim();
+            }
+            throw new Error('Nieoczekiwany format odpowiedzi Google Translate.');
+        }
+
+        function updateEngineButtonUI() {
+            const label = $('engine-mode-label');
+            if (!label) return;
+            if (state.engineMode === 'gt_default') {
+                label.textContent = 'Standard: Google Translate (+ AI na żądanie)';
+            } else if (state.engineMode === 'gt_only') {
+                label.textContent = 'Tylko Google Translate (bez AI)';
+            } else {
+                label.textContent = 'AI automatycznie + zapas Google Translate';
+            }
+        }
+
+        function updateTranslationToggleUI() {
+            const optLabel = $('translation-enabled-label');
+            const gtBtn = $('quick-toggle-gt-btn');
+            const aiBtn = $('quick-toggle-ai-btn');
+
+            if (gtBtn) {
+                gtBtn.innerHTML = `<span>GT: ${state.gtEnabled ? 'ON' : 'OFF'}</span>`;
+                gtBtn.style.backgroundColor = state.gtEnabled ? 'var(--accent-soft)' : 'var(--bg-elevated)';
+                gtBtn.style.borderColor = state.gtEnabled ? 'var(--accent)' : 'var(--border-color)';
+                gtBtn.style.color = state.gtEnabled ? 'var(--accent)' : 'var(--text-secondary)';
             }
 
-            const data = await res.json();
-            const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-            if (!expectJson) return rawText;
+            if (aiBtn) {
+                aiBtn.innerHTML = `<span>AI: ${state.aiEnabled ? 'ON' : 'OFF'}</span>`;
+                aiBtn.style.backgroundColor = state.aiEnabled ? 'var(--accent-soft)' : 'var(--bg-elevated)';
+                aiBtn.style.borderColor = state.aiEnabled ? 'var(--accent)' : 'var(--border-color)';
+                aiBtn.style.color = state.aiEnabled ? 'var(--accent)' : 'var(--text-secondary)';
+            }
 
-            const cleaned = rawText.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
-            return JSON.parse(cleaned);
+            if (optLabel) {
+                const parts = [];
+                if (state.gtEnabled) parts.push('Google Translate');
+                if (state.aiEnabled) parts.push('AI');
+                optLabel.textContent = parts.length ? `Aktywne: ${parts.join(' + ')}` : 'Wyłączone (tylko czytanie)';
+            }
         }
 
         function applyTheme(theme) {
@@ -1072,12 +1224,63 @@
             const panel = $('tutor-panel');
             if (panel) panel.classList.add('translate-y-full');
         }
+        async function analyzeSelectionOrWord(targetText, contextSentence, forceDeepAi = false) {
+            const useAiNow = forceDeepAi || state.aiEnabled;
+            const useGtNow = state.gtEnabled;
 
-        async function analyzeSelectionOrWord(targetText, contextSentence) {
+            if (!useAiNow && !useGtNow) {
+                speakText(targetText);
+                showToast('GT i AI są wyłączone — kliknij GT: ON lub AI: ON u góry.');
+                return;
+            }
+
             openTutorMobile();
             $('tutor-empty-state').classList.add('hidden');
             $('tutor-result').classList.add('hidden');
+            if ($('tutor-loader-text')) {
+                $('tutor-loader-text').textContent = useAiNow
+                    ? 'Analizuję kontekst z Gemini AI...'
+                    : 'Tłumaczę słowo przez Google Translate...';
+            }
             $('tutor-loader').classList.remove('hidden');
+
+            if (!useAiNow && useGtNow) {
+                try {
+                    const wordPl = await translateViaGoogleTranslate(targetText, state.learningLang, 'pl');
+                    state.currentAnalysis = {
+                        source: targetText,
+                        baseForm: targetText,
+                        partOfSpeech: 'Google Translate (Słowo)',
+                        translation: wordPl || targetText,
+                        originalSentence: contextSentence || targetText,
+                        sentenceTranslation: '',
+                        grammarNote: 'Najpierw przetłumaczono samo słowo. Kliknij „Przetłumacz całe zdanie” albo „Wyjaśnij z AI”, jeśli potrzebujesz pełnego kontekstu.',
+                        exampleTarget: '',
+                        examplePolish: ''
+                    };
+
+                    $('ai-pos-tag').textContent = state.currentAnalysis.partOfSpeech;
+                    $('ai-source-word').textContent = state.currentAnalysis.source;
+                    $('ai-base-form').textContent = 'Źródło: Google Translate';
+                    $('ai-translation').textContent = state.currentAnalysis.translation;
+                    $('ai-original-sentence').textContent = state.currentAnalysis.originalSentence;
+                    $('ai-sentence-translation').textContent = '';
+                    $('ai-sentence-translation').classList.add('hidden');
+                    $('ai-grammar-note').textContent = state.currentAnalysis.grammarNote;
+                    if ($('ai-examples-list')) {
+                        $('ai-examples-list').innerHTML = '<p style="color: var(--text-secondary);" class="text-[11px] italic">Włącz <strong>AI: ON</strong> lub kliknij <strong>Wyjaśnij z AI</strong>, aby zobaczyć kilka przykładowych zdań i rozbicie słowa na części.</p>';
+                    }
+
+                    $('tutor-loader').classList.add('hidden');
+                    $('tutor-result').classList.remove('hidden');
+                    return;
+                } catch (gtErr) {
+                    $('tutor-loader').classList.add('hidden');
+                    $('tutor-empty-state').classList.remove('hidden');
+                    showToast(gtErr.message || 'Błąd Google Translate.');
+                    return;
+                }
+            }
 
             const prompt = `Jesteś wybitnym nauczycielem języka (${state.learningLang}) dla Polaków.
 Przeanalizuj dokładnie fragment: "${targetText}"
@@ -1087,13 +1290,17 @@ Zwróć wyłącznie poprawny obiekt JSON (bez markdowna) o strukturze:
 {
   "source": "${targetText}",
   "baseForm": "forma podstawowa (np. bezokolicznik lub rzeczownik z rodzajnikiem)",
+  "wordBreakdown": "jeśli to słowo złożone lub pochodne, rozbij je na części składowe z tłumaczeniem (np. fjell [góra] + tur [wycieczka]); jeśli proste, podaj rdzeń/odmianę",
   "partOfSpeech": "część mowy po polsku (np. Rzeczownik, Czasownik, Wyrażenie)",
   "translation": "naturalne polskie tłumaczenie dopasowane do tego konkretnego kontekstu",
   "originalSentence": "${contextSentence}",
   "sentenceTranslation": "naturalne polskie tłumaczenie całego zdania",
-  "grammarNote": "krótka, praktyczna wskazówka gramatyczna, odmiana lub uwaga o użyciu po polsku",
-  "exampleTarget": "krótkie przykładowe zdanie w języku ${state.learningLang}",
-  "examplePolish": "polskie tłumaczenie powyższego przykładu"
+  "grammarNote": "praktyczna wskazówka gramatyczna, odmiana lub uwaga o użyciu w tym zdaniu po polsku",
+  "examples": [
+    { "target": "pierwsze przykładowe zdanie z życia w języku ${state.learningLang}", "polish": "polskie tłumaczenie 1" },
+    { "target": "drugie przykładowe zdanie w innym naturalnym kontekście w języku ${state.learningLang}", "polish": "polskie tłumaczenie 2" },
+    { "target": "trzecie potoczne zdanie z tym słowem w języku ${state.learningLang}", "polish": "polskie tłumaczenie 3" }
+  ]
 }`;
 
             try {
@@ -1102,20 +1309,73 @@ Zwróć wyłącznie poprawny obiekt JSON (bez markdowna) o strukturze:
 
                 $('ai-pos-tag').textContent = result.partOfSpeech || 'Słowo';
                 $('ai-source-word').textContent = result.source || targetText;
-                $('ai-base-form').textContent = result.baseForm ? `Forma podstawowa: ${result.baseForm}` : '';
+                const baseParts = [];
+                if (result.baseForm) baseParts.push(`Forma podstawowa: ${result.baseForm}`);
+                if (result.wordBreakdown) baseParts.push(`Budowa: ${result.wordBreakdown}`);
+                $('ai-base-form').textContent = baseParts.join(' • ');
                 $('ai-translation').textContent = result.translation || '';
                 $('ai-original-sentence').textContent = result.originalSentence || contextSentence;
                 $('ai-sentence-translation').textContent = result.sentenceTranslation || '';
+                $('ai-sentence-translation').classList.toggle('hidden', !result.sentenceTranslation);
                 $('ai-grammar-note').textContent = result.grammarNote || '';
-                $('ai-example-target').textContent = result.exampleTarget || '';
-                $('ai-example-polish').textContent = result.examplePolish || '';
+
+                const examplesList = $('ai-examples-list');
+                if (examplesList) {
+                    const exArr = Array.isArray(result.examples) && result.examples.length
+                        ? result.examples
+                        : (result.exampleTarget ? [{ target: result.exampleTarget, polish: result.examplePolish || '' }] : []);
+                    examplesList.innerHTML = exArr.length
+                        ? exArr.map((ex) => `
+                            <div style="background-color: var(--bg-surface); border-color: var(--border-color);" class="p-2.5 rounded-xl border flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <p class="text-xs font-semibold">${ex.target}</p>
+                                    <p style="color: var(--text-secondary);" class="text-[11px] mt-0.5">${ex.polish}</p>
+                                </div>
+                                <button type="button" data-say-example="${(ex.target || '').replace(/"/g, '&quot;')}" class="say-ai-example-btn p-1.5 rounded-lg hover:opacity-80 shrink-0" title="Odsłuchaj przykład">
+                                    <i data-lucide="volume-2" class="w-3.5 h-3.5" style="color: var(--accent);"></i>
+                                </button>
+                            </div>
+                        `).join('')
+                        : '<p style="color: var(--text-secondary);" class="text-xs">Brak dodatkowych przykładów.</p>';
+                    if (window.lucide) lucide.createIcons();
+                }
 
                 $('tutor-loader').classList.add('hidden');
                 $('tutor-result').classList.remove('hidden');
             } catch (err) {
-                $('tutor-loader').classList.add('hidden');
-                $('tutor-empty-state').classList.remove('hidden');
-                showToast(err.message || 'Nie udało się pobrać tłumaczenia.');
+                try {
+                    const wordPl = await translateViaGoogleTranslate(targetText, state.learningLang, 'pl');
+                    state.currentAnalysis = {
+                        source: targetText,
+                        baseForm: targetText,
+                        partOfSpeech: 'Zapas: Google Translate',
+                        translation: wordPl || targetText,
+                        originalSentence: contextSentence || targetText,
+                        sentenceTranslation: '',
+                        grammarNote: `Brak odpowiedzi z AI (${err.message}) — pokazano tłumaczenie słowa z Google Translate.`,
+                        examples: []
+                    };
+
+                    $('ai-pos-tag').textContent = state.currentAnalysis.partOfSpeech;
+                    $('ai-source-word').textContent = state.currentAnalysis.source;
+                    $('ai-base-form').textContent = 'Źródło: Google Translate (fallback)';
+                    $('ai-translation').textContent = state.currentAnalysis.translation;
+                    $('ai-original-sentence').textContent = state.currentAnalysis.originalSentence;
+                    $('ai-sentence-translation').textContent = '';
+                    $('ai-sentence-translation').classList.add('hidden');
+                    $('ai-grammar-note').textContent = state.currentAnalysis.grammarNote;
+                    if ($('ai-examples-list')) {
+                        $('ai-examples-list').innerHTML = '';
+                    }
+
+                    $('tutor-loader').classList.add('hidden');
+                    $('tutor-result').classList.remove('hidden');
+                    showToast('Użyto zapasu Google Translate (limit AI lub brak klucza).', 3500);
+                } catch (gtErr) {
+                    $('tutor-loader').classList.add('hidden');
+                    $('tutor-empty-state').classList.remove('hidden');
+                    showToast(err.message || 'Nie udało się pobrać tłumaczenia.');
+                }
             }
         }
 
@@ -1126,14 +1386,36 @@ Zwróć wyłącznie poprawny obiekt JSON (bez markdowna) o strukturze:
             const box = $('full-page-translation-box');
             const out = $('full-page-translation-text');
             box.classList.remove('hidden');
-            out.innerHTML = '<p class="italic opacity-75">Tłumaczenie strony przez Gemini AI...</p>';
+            out.innerHTML = '<p class="italic opacity-75">Tłumaczenie strony...</p>';
+
+            if (!state.aiEnabled || state.engineMode === 'gt_default' || state.engineMode === 'gt_only') {
+                try {
+                    const paragraphs = pageText.split(/\n+/).filter(Boolean);
+                    const translatedParas = await Promise.all(
+                        paragraphs.map(p => translateViaGoogleTranslate(p, state.learningLang, 'pl'))
+                    );
+                    out.innerHTML = translatedParas.map(p => `<p>${p}</p>`).join('');
+                } catch (gtErr) {
+                    out.innerHTML = `<p class="text-red-400">${gtErr.message}</p>`;
+                }
+                return;
+            }
 
             try {
                 const prompt = `Przetłumacz poniższy tekst z języka ${state.learningLang} na naturalny, literacki język polski. Zachowaj podział na akapity:\n\n${pageText}`;
                 const translated = await callGemini(prompt, false);
                 out.innerHTML = translated.split(/\n+/).filter(Boolean).map(p => `<p>${p}</p>`).join('');
             } catch (err) {
-                out.innerHTML = `<p class="text-red-400">${err.message}</p>`;
+                try {
+                    const paragraphs = pageText.split(/\n+/).filter(Boolean);
+                    const translatedParas = await Promise.all(
+                        paragraphs.map(p => translateViaGoogleTranslate(p, state.learningLang, 'pl'))
+                    );
+                    out.innerHTML = translatedParas.map(p => `<p>${p}</p>`).join('') +
+                        `<p class="text-[11px] opacity-60 pt-2">Przetłumaczono awaryjnie przez Google Translate.</p>`;
+                } catch (gtErr) {
+                    out.innerHTML = `<p class="text-red-400">${err.message}</p>`;
+                }
             }
         }
 
@@ -1364,6 +1646,25 @@ Zwróć wyłącznie poprawny obiekt JSON (bez markdowna) o strukturze:
             applyTheme(state.theme);
             applyFontSize(state.fontSize);
             updateSoundButtonUI();
+            updateEngineButtonUI();
+            updateTranslationToggleUI();
+
+            const toggleTranslations = () => {
+                if (!state.gtEnabled && !state.aiEnabled) {
+                    state.gtEnabled = true;
+                    state.aiEnabled = false;
+                    state.engineMode = 'gt_default';
+                } else {
+                    state.gtEnabled = false;
+                    state.aiEnabled = false;
+                }
+                localStorage.setItem('lexipage_gt_enabled', String(state.gtEnabled));
+                localStorage.setItem('lexipage_ai_enabled', String(state.aiEnabled));
+                localStorage.setItem('lexipage_enginemode', state.engineMode);
+                updateTranslationToggleUI();
+                updateEngineButtonUI();
+                showToast(state.gtEnabled || state.aiEnabled ? 'Włączono tłumaczenia.' : 'Wyłączono tłumaczenia.');
+            };
 
             $('toggle-sound-btn')?.addEventListener('click', () => {
                 state.soundEnabled = !state.soundEnabled;
@@ -1372,7 +1673,46 @@ Zwróć wyłącznie poprawny obiekt JSON (bez markdowna) o strukturze:
                     window.speechSynthesis.cancel();
                 }
                 updateSoundButtonUI();
-                showToast(state.soundEnabled ? 'Dźwięk lektora włączony' : 'Dźwięk lektora wyciszony');
+                showToast(state.soundEnabled ? 'Dźwięk lektora włączony.' : 'Dźwięk lektora wyciszony.');
+            });
+
+            $('quick-toggle-gt-btn')?.addEventListener('click', () => {
+                state.gtEnabled = !state.gtEnabled;
+                localStorage.setItem('lexipage_gt_enabled', String(state.gtEnabled));
+                updateTranslationToggleUI();
+                showToast(`Google Translate: ${state.gtEnabled ? 'WŁĄCZONY' : 'WYŁĄCZONY'}`);
+            });
+
+            $('quick-toggle-ai-btn')?.addEventListener('click', () => {
+                state.aiEnabled = !state.aiEnabled;
+                state.engineMode = state.aiEnabled ? 'ai_auto' : 'gt_default';
+                localStorage.setItem('lexipage_ai_enabled', String(state.aiEnabled));
+                localStorage.setItem('lexipage_enginemode', state.engineMode);
+                updateTranslationToggleUI();
+                updateEngineButtonUI();
+                showToast(`Automatyczne AI: ${state.aiEnabled ? 'WŁĄCZONE' : 'WYŁĄCZONE (tylko na przycisk)'}`);
+            });
+
+            $('translation-enabled-toggle')?.addEventListener('click', toggleTranslations);
+
+            // Kliknięcie słowa w czytniku (najpierw samo słowo, zdanie opcjonalnie na przycisk)
+            $('reader-content').addEventListener('click', (e) => {
+                const wordEl = e.target.closest('.word-token');
+                if (!wordEl) return;
+
+                document.querySelectorAll('.word-token.active-word').forEach(el => el.classList.remove('active-word'));
+                document.querySelectorAll('.sentence-block.active-sentence').forEach(el => el.classList.remove('active-sentence'));
+
+                wordEl.classList.add('active-word');
+                const sentenceEl = wordEl.closest('.sentence-block');
+
+                const word = wordEl.dataset.word || wordEl.textContent.trim();
+                const sentence = sentenceEl ? sentenceEl.textContent.trim() : word;
+
+                if (state.tapMode === 'speak_first') {
+                    speakText(word);
+                }
+                analyzeSelectionOrWord(word, sentence, false);
             });
 
             $('learning-lang-select').value = state.learningLang;
@@ -1391,7 +1731,6 @@ Zwróć wyłącznie poprawny obiekt JSON (bez markdowna) o strukturze:
                 localStorage.setItem('lexipage_lang', state.learningLang);
                 $('tutor-lang-subtitle').textContent = `Kontekstowe wyjaśnienie • ${state.learningLang} → Polski`;
                 $('trainer-subtitle').textContent = `Praktyczne rozmowy i potoczne zwroty • ${state.learningLang}`;
-                showToast(`Język nauki: ${state.learningLang}`);
             });
 
             // Logowanie / Wylogowanie Google
@@ -1403,15 +1742,22 @@ Zwróć wyłącznie poprawny obiekt JSON (bez markdowna) o strukturze:
                     return;
                 }
                 try {
-                    await window.cloudSync.signInGoogle();
-                    if (state.userApiKey) {
-                        await window.cloudSync.saveApiKeyToCloud(state.userApiKey);
+                    if (!window.cloudSync?.enabled) {
+                        showToast('Synchronizacja Firebase nie jest aktywna w tym środowisku.', 4000);
+                        return;
                     }
-                    showToast('Zalogowano przez Google!');
+                    await window.cloudSync.signInGoogle();
                 } catch (err) {
                     const code = err?.code || '';
+                    const rawHost = (window.location.hostname || window.location.origin || 'grzechuw-art.github.io')
+                        .replace(/^https?:\/\//i, '')
+                        .replace(/\/.*$/, '');
                     if (code === 'auth/unauthorized-domain') {
-                        showToast(`Dodaj domenę "${window.location.hostname}" w Firebase → Authentication → Authorized domains.`, 6000);
+                        showToast(`Dodaj domenę "${rawHost}" w Firebase → Authentication → Authorized domains.`, 6000);
+                    } else if (code === 'auth/api-key-not-valid' || code === 'auth/invalid-api-key') {
+                        showToast('Firebase odrzuca klucz apiKey. Wejdź w Firebase → Project settings (General) → Twoja aplikacja Web → skopiuj aktualny apiKey.', 7000);
+                    } else if (code === 'auth/operation-not-supported-in-this-environment') {
+                        showToast('Otwórz aplikację bezpośrednio w karcie przeglądarki (https://grzechuw-art.github.io/LexiPage/), aby zalogować się przez Google.', 6000);
                     } else if (code !== 'auth/popup-closed-by-user') {
                         showToast(`Błąd logowania Google: ${err.message || code}`, 5000);
                     }
@@ -1429,27 +1775,6 @@ Zwróć wyłącznie poprawny obiekt JSON (bez markdowna) o strukturze:
             $('bottom-prev-btn').addEventListener('click', () => goToPage(state.currentPage - 1));
             $('bottom-next-btn').addEventListener('click', () => goToPage(state.currentPage + 1));
             $('page-number-input').addEventListener('change', (e) => goToPage(parseInt(e.target.value || '1', 10)));
-
-            // Kliknięcie słowa w czytniku
-            $('reader-content').addEventListener('click', (e) => {
-                const wordEl = e.target.closest('.word-token');
-                if (!wordEl) return;
-
-                document.querySelectorAll('.word-token.active-word').forEach(el => el.classList.remove('active-word'));
-                document.querySelectorAll('.sentence-block.active-sentence').forEach(el => el.classList.remove('active-sentence'));
-
-                wordEl.classList.add('active-word');
-                const sentenceEl = wordEl.closest('.sentence-block');
-                if (sentenceEl) sentenceEl.classList.add('active-sentence');
-
-                const word = wordEl.dataset.word || wordEl.textContent.trim();
-                const sentence = sentenceEl ? sentenceEl.textContent.trim() : word;
-
-                if (state.tapMode === 'speak_first') {
-                    speakText(word);
-                }
-                analyzeSelectionOrWord(word, sentence);
-            });
 
             // Zaznaczenie fragmentu tekstu
             document.addEventListener('selectionchange', () => {
@@ -1477,11 +1802,40 @@ Zwróć wyłącznie poprawny obiekt JSON (bez markdowna) o strukturze:
 
             // Akcje w panelu Tutora AI
             $('close-tutor-mobile').addEventListener('click', closeTutorMobile);
+            $('ai-translate-sentence-btn')?.addEventListener('click', async () => {
+                const sentence = state.currentAnalysis?.originalSentence;
+                if (!sentence) return;
+                const sentenceEl = $('ai-sentence-translation');
+                sentenceEl.classList.remove('hidden');
+                sentenceEl.textContent = 'Tłumaczę całe zdanie...';
+                try {
+                    const translated = await translateViaGoogleTranslate(sentence, state.learningLang, 'pl');
+                    state.currentAnalysis.sentenceTranslation = translated;
+                    sentenceEl.textContent = translated;
+                    document.querySelectorAll('.word-token.active-word').forEach(el => {
+                        el.closest('.sentence-block')?.classList.add('active-sentence');
+                    });
+                } catch (err) {
+                    sentenceEl.textContent = err.message || 'Błąd tłumaczenia zdania.';
+                }
+            });
+            $('ai-deep-explain-btn')?.addEventListener('click', () => {
+                if (!state.currentAnalysis?.source) return;
+                analyzeSelectionOrWord(
+                    state.currentAnalysis.source,
+                    state.currentAnalysis.originalSentence || state.currentAnalysis.source,
+                    true
+                );
+            });
             $('ai-speak-word-btn').addEventListener('click', () => {
                 if (state.currentAnalysis?.source) speakText(state.currentAnalysis.source);
             });
             $('ai-speak-sentence-btn').addEventListener('click', () => {
                 if (state.currentAnalysis?.originalSentence) speakText(state.currentAnalysis.originalSentence);
+            });
+            $('ai-examples-list')?.addEventListener('click', (e) => {
+                const btn = e.target.closest('.say-ai-example-btn');
+                if (btn?.dataset.sayExample) speakText(btn.dataset.sayExample);
             });
             $('ai-save-word-btn').addEventListener('click', async () => {
                 if (!state.currentAnalysis) return;
@@ -1530,27 +1884,47 @@ Zwróć wyłącznie poprawny obiekt JSON (bez markdowna) o strukturze:
                 $('tap-mode-label').textContent = state.tapMode === 'word_and_sentence' ? 'Tłumacz słowo i zdanie' : 'Wymowa audio + tłumaczenie';
             });
 
-            $('paste-api-key-btn').addEventListener('click', async () => {
-                try {
-                    const clip = await navigator.clipboard.readText();
-                    if (clip) {
-                        $('gemini-api-key-input').value = clip.trim();
-                        showToast('Wklejono ze schowka — kliknij „Zapisz”.');
-                    }
-                } catch {
-                    showToast('Przytrzymaj pole obok i wybierz „Wklej”.');
-                }
+            $('engine-mode-toggle')?.addEventListener('click', () => {
+                const order = ['gt_default', 'ai_auto', 'gt_only'];
+                const nextIdx = (order.indexOf(state.engineMode) + 1) % order.length;
+                state.engineMode = order[nextIdx];
+                state.gtEnabled = true;
+                state.aiEnabled = state.engineMode !== 'gt_only';
+                localStorage.setItem('lexipage_enginemode', state.engineMode);
+                localStorage.setItem('lexipage_gt_enabled', String(state.gtEnabled));
+                localStorage.setItem('lexipage_ai_enabled', String(state.aiEnabled));
+                updateEngineButtonUI();
+                updateTranslationToggleUI();
+                showToast(`Tryb: ${$('engine-mode-label')?.textContent || state.engineMode}`);
             });
 
             $('save-api-key-btn').addEventListener('click', async () => {
-                const val = $('gemini-api-key-input').value.trim();
+                const val = $('gemini-api-key-input').value.trim().replace(/\s+/g, '');
+                if (val && isLikelyFirebaseKey(val)) {
+                    showToast('To wygląda na klucz Firebase — wklej klucz z Google AI Studio (AIza...).', 5000);
+                    return;
+                }
                 state.userApiKey = val;
+                if ($('gemini-api-key-input')) $('gemini-api-key-input').value = val;
                 localStorage.setItem('lexipage_apikey', val);
                 updateApiWarningDots();
                 if (val && window.cloudSync?.enabled) {
                     await window.cloudSync.saveApiKeyToCloud(val);
                 }
                 showToast(val ? 'Zapisano klucz API Gemini!' : 'Wyczyszczono klucz API.');
+            });
+
+            $('paste-api-key-btn')?.addEventListener('click', async () => {
+                try {
+                    const clip = await navigator.clipboard.readText();
+                    if (clip && $('gemini-api-key-input')) {
+                        $('gemini-api-key-input').value = clip.trim();
+                        showToast('Wklejono ze schowka — kliknij „Zapisz”.');
+                    }
+                } catch (_) {
+                    $('gemini-api-key-input')?.focus();
+                    showToast('Przytrzymaj pole obok i wybierz „Wklej”.');
+                }
             });
 
             // Upload plików (Desktop + Mobile)
@@ -1715,39 +2089,53 @@ Zwróć wyłącznie poprawny obiekt JSON (bez markdowna) o strukturze:
 
             const switchTrainerTab = (tab) => {
                 ['phrases', 'chat', 'grammar'].forEach(t => {
-                    $(`tr-${t}-view`).classList.toggle('hidden', t !== tab);
-                    $(`tab-tr-${t}`).style.borderColor = t === tab ? 'var(--accent)' : 'transparent';
-                    $(`tab-tr-${t}`).style.color = t === tab ? 'var(--accent)' : 'var(--text-secondary)';
+                    $(`tr-${t}-view`)?.classList.toggle('hidden', t !== tab);
+                    const tabBtn = $(`tab-tr-${t}`);
+                    if (tabBtn) {
+                        tabBtn.style.borderColor = t === tab ? 'var(--accent)' : 'transparent';
+                        tabBtn.style.color = t === tab ? 'var(--accent)' : 'var(--text-secondary)';
+                    }
                 });
             };
-            $('tab-tr-phrases').addEventListener('click', () => switchTrainerTab('phrases'));
-            $('tab-tr-chat').addEventListener('click', () => switchTrainerTab('chat'));
-            $('tab-tr-grammar').addEventListener('click', () => switchTrainerTab('grammar'));
+            $('tab-tr-phrases')?.addEventListener('click', () => switchTrainerTab('phrases'));
+            $('tab-tr-chat')?.addEventListener('click', () => switchTrainerTab('chat'));
+            $('tab-tr-grammar')?.addEventListener('click', () => switchTrainerTab('grammar'));
+
+            const generateTrainerPhrases = async (promptText) => {
+                const list = $('tr-phrases-list');
+                list.innerHTML = '<p class="text-xs text-center py-6 opacity-75">Generuję potoczne zwroty i zdania przez AI...</p>';
+                try {
+                    const items = await callGemini(promptText, true);
+                    list.innerHTML = items.map(it => `
+                        <div style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="p-3.5 rounded-2xl border flex items-start justify-between gap-3">
+                            <div>
+                                <p class="text-xs font-bold">${it.phrase}</p>
+                                <p style="color: var(--accent);" class="text-xs font-semibold mt-0.5">${it.translation}</p>
+                                ${it.note ? `<p style="color: var(--text-secondary);" class="text-[11px] mt-1">${it.note}</p>` : ''}
+                            </div>
+                            <button data-say="${it.phrase.replace(/"/g, '&quot;')}" style="background-color: var(--bg-surface);" class="say-phrase-btn touch-target rounded-xl border border-white/10 shrink-0">
+                                <i data-lucide="volume-2" class="w-4 h-4" style="color: var(--accent);"></i>
+                            </button>
+                        </div>
+                    `).join('');
+                    if (window.lucide) lucide.createIcons();
+                } catch (err) {
+                    list.innerHTML = `<p class="text-xs text-red-400 text-center py-4">${err.message}</p>`;
+                }
+            };
+
+            $('tr-custom-word-btn')?.addEventListener('click', () => {
+                const word = $('tr-custom-word-input')?.value.trim();
+                if (!word) return showToast('Wpisz słowo, dla którego chcesz wygenerować zdania.');
+                const prompt = `Podaj 6 naturalnych, potocznych zdań i codziennych wyrażeń w języku (${state.learningLang}) zawierających słowo "${word}" (w różnych popularnych kontekstach lub kolokacjach) wraz z polskim tłumaczeniem i krótką uwagą o użyciu. Zwróć tablicę JSON: [{"phrase":"...","translation":"...","note":"..."}]`;
+                generateTrainerPhrases(prompt);
+            });
 
             document.querySelectorAll('.tr-topic-btn').forEach(btn => {
-                btn.addEventListener('click', async () => {
+                btn.addEventListener('click', () => {
                     const topic = btn.dataset.topic;
-                    const list = $('tr-phrases-list');
-                    list.innerHTML = '<p class="text-xs text-center py-6 opacity-75">Generuję potoczne zwroty przez Gemini AI...</p>';
-                    try {
-                        const prompt = `Podaj 6 naturalnych, autentycznych wyrażeń z języka (${state.learningLang}) na temat "${topic}" wraz z polskim tłumaczeniem. Zwróć tablicę JSON: [{"phrase":"...","translation":"...","note":"..."}]`;
-                        const items = await callGemini(prompt, true);
-                        list.innerHTML = items.map(it => `
-                            <div style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="p-3.5 rounded-2xl border flex items-start justify-between gap-3">
-                                <div>
-                                    <p class="text-xs font-bold">${it.phrase}</p>
-                                    <p style="color: var(--accent);" class="text-xs font-semibold mt-0.5">${it.translation}</p>
-                                    ${it.note ? `<p style="color: var(--text-secondary);" class="text-[11px] mt-1">${it.note}</p>` : ''}
-                                </div>
-                                <button data-say="${it.phrase.replace(/"/g, '&quot;')}" style="background-color: var(--bg-surface);" class="say-phrase-btn touch-target rounded-xl border border-white/10 shrink-0">
-                                    <i data-lucide="volume-2" class="w-4 h-4" style="color: var(--accent);"></i>
-                                </button>
-                            </div>
-                        `).join('');
-                        if (window.lucide) lucide.createIcons();
-                    } catch (err) {
-                        list.innerHTML = `<p class="text-xs text-red-400 text-center py-4">${err.message}</p>`;
-                    }
+                    const prompt = `Podaj 6 naturalnych, autentycznych wyrażeń z języka (${state.learningLang}) na temat "${topic}" wraz z polskim tłumaczeniem. Zwróć tablicę JSON: [{"phrase":"...","translation":"...","note":"..."}]`;
+                    generateTrainerPhrases(prompt);
                 });
             });
 
@@ -1765,32 +2153,53 @@ Zwróć wyłącznie poprawny obiekt JSON (bez markdowna) o strukturze:
                 box.innerHTML += `<div style="background-color: var(--accent); color: #fff;" class="p-3 rounded-2xl text-xs max-w-[85%] ml-auto">${msg}</div>`;
                 box.scrollTop = box.scrollHeight;
 
+                const loaderId = 'chat-loader-' + Date.now();
+                box.innerHTML += `<div id="${loaderId}" style="background-color: var(--bg-elevated);" class="p-3 rounded-2xl text-xs max-w-[85%] opacity-75">Piszę odpowiedź...</div>`;
+                box.scrollTop = box.scrollHeight;
+
                 try {
-                    const prompt = `Rozmawiasz z użytkownikiem po ${state.learningLang}. Odpowiedz naturalnie w tym języku (2-3 zdania), a na końcu w nawiasie po polsku podaj krótką korektę językową jeśli była potrzebna.\nWiadomość użytkownika: "${msg}"`;
+                    const prompt = `Jesteś przyjaznym rozmówcą i nauczycielem języka (${state.learningLang}). Odpowiedz naturalnie po ${state.learningLang} na wiadomość ucznia: "${msg}", a na końcu w 1 krótkim zdaniu po polsku podaj ewentualną delikatną poprawkę gramatyczną lub pochwałę.`;
                     const reply = await callGemini(prompt, false);
+                    document.getElementById(loaderId)?.remove();
                     box.innerHTML += `<div style="background-color: var(--bg-elevated);" class="p-3.5 rounded-2xl text-xs max-w-[85%] whitespace-pre-line">${reply}</div>`;
-                    box.scrollTop = box.scrollHeight;
                 } catch (err) {
-                    showToast(err.message);
+                    document.getElementById(loaderId)?.remove();
+                    box.innerHTML += `<div style="background-color: var(--bg-elevated);" class="p-3 rounded-2xl text-xs max-w-[85%] text-red-400">${err.message}</div>`;
                 }
+                box.scrollTop = box.scrollHeight;
             });
 
-            $('tr-grammar-btn').addEventListener('click', async () => {
-                const q = $('tr-grammar-input').value.trim();
-                if (!q) return;
+            const explainGrammarTopic = async (topicQuery) => {
+                if (!topicQuery) return;
                 const resBox = $('tr-grammar-result');
                 resBox.classList.remove('hidden');
-                resBox.textContent = 'Analizuję zagadnienie gramatyczne...';
+                resBox.textContent = 'Przygotowuję wyjaśnienie gramatyczne z przykładami...';
                 try {
-                    const prompt = `Wyjaśnij jasno i zwięźle po polsku zagadnienie z języka (${state.learningLang}) z praktycznymi przykładami: "${q}"`;
+                    const prompt = `Wyjaśnij jasno, przejrzyście i praktycznie po polsku zagadnienie gramatyczne z języka (${state.learningLang}): "${topicQuery}". Podaj najważniejsze zasady, odmianę/końcówki oraz 4-5 praktycznych przykładów zdań z polskim tłumaczeniem.`;
                     resBox.textContent = await callGemini(prompt, false);
                 } catch (err) {
                     resBox.textContent = err.message;
                 }
+            };
+
+            document.querySelectorAll('.tr-grammar-topic-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const topic = btn.dataset.grammarTopic;
+                    if ($('tr-grammar-input')) $('tr-grammar-input').value = topic;
+                    explainGrammarTopic(topic);
+                });
+            });
+
+            $('tr-grammar-btn').addEventListener('click', () => {
+                explainGrammarTopic($('tr-grammar-input').value.trim());
             });
         }
 
-        window.addEventListener('DOMContentLoaded', init);
+        if (document.readyState === 'loading') {
+            window.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
     </script>
 </body>
 </html>
