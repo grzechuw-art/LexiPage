@@ -415,16 +415,16 @@
     </main>
 
     <!-- PŁYWAJĄCY PASEK AKCJI PO ZAZNACZENIU FRAGMENTU TEKSTU -->
-    <div id="selection-action-bar" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 p-2 rounded-2xl bg-neutral-900 text-white border border-amber-500/40 shadow-2xl animate-fade-up">
-        <button type="button" id="translate-selection-btn" style="background-color: var(--accent);" class="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5">
+    <div id="selection-action-bar" class="hidden fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 p-2.5 rounded-2xl bg-neutral-900/95 backdrop-blur-md text-white border border-amber-500/50 shadow-2xl animate-fade-up max-w-[94vw]">
+        <button type="button" id="translate-selection-btn" style="background-color: var(--accent);" class="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap">
             <i data-lucide="languages" class="w-4 h-4"></i>
             <span>Przetłumacz zaznaczenie</span>
         </button>
-        <button type="button" id="speak-selection-btn" class="px-3 py-2 rounded-xl bg-white/10 text-xs font-bold flex items-center gap-1.5">
+        <button type="button" id="speak-selection-btn" class="px-3 py-2 rounded-xl bg-white/10 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap">
             <i data-lucide="volume-2" class="w-4 h-4"></i>
             <span>Czytaj</span>
         </button>
-        <button type="button" id="clear-selection-btn" class="px-2.5 py-2 rounded-xl bg-white/10 text-xs font-bold" title="Anuluj zaznaczenie">✕</button>
+        <button type="button" id="clear-selection-btn" class="px-2.5 py-2 rounded-xl bg-white/10 text-xs font-bold shrink-0" title="Anuluj zaznaczenie">✕</button>
     </div>
 
     <!-- MODAL SŁOWNICZKA I FISZEK -->
@@ -1134,15 +1134,16 @@ Neste morgen våknet de tidlig til lyden av vind som ulte rundt hytteveggene. Gj
         }
 
         async function callGemini(prompt, jsonMode = false) {
-            if (!state.apiKey) {
-                throw new Error('Brak klucza Gemini AI. Wklej swój prywatny klucz w Ustawieniach (ikona suwaków), aby korzystać z AI.');
+            const cleanKey = (state.apiKey || '').replace(/^["'\s]+|["'\s]+$/g, '');
+            if (!cleanKey) {
+                throw new Error('Brak klucza Gemini AI. Wklej swój prywatny klucz z aistudio.google.com/apikey w Ustawieniach.');
             }
-            const models = ['gemini-2.5-flash-lite', 'gemini-2.5-flash'];
+            const models = ['gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
             let lastErr = null;
 
             for (const model of models) {
                 try {
-                    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(state.apiKey)}`;
+                    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(cleanKey)}`;
                     const body = {
                         contents: [{ parts: [{ text: prompt }] }]
                     };
@@ -1158,9 +1159,13 @@ Neste morgen våknet de tidlig til lyden av vind som ulte rundt hytteveggene. Gj
                     if (!res.ok) {
                         throw new Error(data?.error?.message || `Błąd Gemini (${res.status})`);
                     }
-                    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                    let rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
                     if (!rawText) throw new Error('Pusta odpowiedź z Gemini AI.');
-                    return jsonMode ? JSON.parse(rawText) : rawText;
+                    if (jsonMode) {
+                        rawText = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+                        return JSON.parse(rawText);
+                    }
+                    return rawText;
                 } catch (err) {
                     lastErr = err;
                 }
@@ -1238,13 +1243,13 @@ Neste morgen våknet de tidlig til lyden av vind som ulte rundt hytteveggene. Gj
                     translation: '(Tłumaczenia GT i AI są wyłączone — włącz GT lub AI u góry)',
                     sentence: contextSentence,
                     sentenceTranslation: '',
-                    grammarNote: 'Włącz GT: ON lub AI: ON w górnym pasku, aby tłumaczyć kliknięte wyrazy.',
+                    grammarNote: 'Włącz GT: ON lub AI: ON w górnym pasku, aby tłumaczyć słowa po dotknięciu.',
                     examples: []
                 });
                 return;
             }
 
-            const useAiNow = forceAi || (state.aiEnabled && Boolean(state.apiKey));
+            const useAiNow = forceAi || state.aiEnabled;
 
             $('tutor-empty-state').classList.add('hidden');
             $('tutor-result').classList.add('hidden');
@@ -1254,9 +1259,16 @@ Neste morgen våknet de tidlig til lyden av vind som ulte rundt hytteveggene. Gj
                 : 'Tłumaczę słowo przez Google Translate...';
 
             if (useAiNow) {
-                try {
-                    const langName = (LANG_CONFIG[state.learningLang] || LANG_CONFIG.no).name;
-                    const prompt = `Jesteś tutorem języka ${langName} dla Polaka. Przeanalizuj ${isPhrase ? 'fragment' : 'słowo'}: "${cleanTarget}" w zdaniu: "${contextSentence}".
+                if (!state.apiKey) {
+                    $('tutor-loader').classList.add('hidden');
+                    $('settings-drawer').classList.remove('hidden');
+                    $('gemini-api-key-input')?.focus();
+                    showToast('Tryb AI: ON wymaga wklejenia darmowego klucza Gemini AI (AIzaSy...) w Ustawieniach powyżej.');
+                    if (!state.gtEnabled) return;
+                } else {
+                    try {
+                        const langName = (LANG_CONFIG[state.learningLang] || LANG_CONFIG.no).name;
+                        const prompt = `Jesteś tutorem języka ${langName} dla Polaka. Przeanalizuj ${isPhrase ? 'fragment' : 'słowo'}: "${cleanTarget}" w zdaniu: "${contextSentence}".
 Zwróć wyłącznie poprawny JSON o strukturze:
 {
   "partOfSpeech": "część mowy po polsku",
@@ -1270,25 +1282,25 @@ Zwróć wyłącznie poprawny JSON o strukturze:
     {"target": "przykładowe zdanie 3 w języku ${langName}", "polish": "tłumaczenie polskie 3"}
   ]
 }`;
-                    const aiData = await callGemini(prompt, true);
-                    renderTutorCard({
-                        tag: `${aiData.partOfSpeech || 'AI'} • Gemini AI`,
-                        word: cleanTarget,
-                        baseForm: aiData.baseForm || '',
-                        translation: aiData.translation || cleanTarget,
-                        sentence: contextSentence,
-                        sentenceTranslation: aiData.sentenceTranslation || '',
-                        grammarNote: aiData.wordBreakdown || '',
-                        examples: Array.isArray(aiData.examples) ? aiData.examples : []
-                    });
-                    return;
-                } catch (err) {
-                    if (!state.gtEnabled && forceAi) {
-                        $('tutor-loader').classList.add('hidden');
-                        showToast(err.message);
+                        const aiData = await callGemini(prompt, true);
+                        renderTutorCard({
+                            tag: `${aiData.partOfSpeech || 'AI'} • Gemini AI`,
+                            word: cleanTarget,
+                            baseForm: aiData.baseForm || '',
+                            translation: aiData.translation || cleanTarget,
+                            sentence: contextSentence,
+                            sentenceTranslation: aiData.sentenceTranslation || '',
+                            grammarNote: aiData.wordBreakdown || '',
+                            examples: Array.isArray(aiData.examples) ? aiData.examples : []
+                        });
                         return;
+                    } catch (err) {
+                        $('tutor-loader').classList.add('hidden');
+                        showToast(`Błąd Gemini AI: ${err.message}`);
+                        if (!state.gtEnabled || forceAi) {
+                            return;
+                        }
                     }
-                    showToast('AI niedostępne — przełączam na Google Translate.');
                 }
             }
 
@@ -1620,7 +1632,13 @@ Zwróć wyłącznie poprawny JSON o strukturze:
                 state.aiEnabled = !state.aiEnabled;
                 localStorage.setItem('lexipage_ai_enabled', String(state.aiEnabled));
                 updateTranslationToggleButtons();
-                showToast(state.aiEnabled ? 'Automatyczne Gemini AI: WŁĄCZONE' : 'Automatyczne Gemini AI: WYŁĄCZONE (działa na przycisk)');
+                if (state.aiEnabled && !state.apiKey) {
+                    $('settings-drawer').classList.remove('hidden');
+                    $('gemini-api-key-input')?.focus();
+                    showToast('Wklej klucz Gemini AI (AIzaSy...) w polu powyżej, aby włączyć pełną analizę AI.');
+                } else {
+                    showToast(state.aiEnabled ? 'Automatyczne Gemini AI: WŁĄCZONE' : 'Automatyczne Gemini AI: WYŁĄCZONE (działa na przycisk)');
+                }
             });
 
             $('toggle-mute-btn')?.addEventListener('click', () => {
@@ -1670,35 +1688,27 @@ Zwróć wyłącznie poprawny JSON o strukturze:
             });
 
             $('save-api-key-btn')?.addEventListener('click', async () => {
-                const val = $('gemini-api-key-input').value.trim();
+                const val = ($('gemini-api-key-input').value || '').replace(/^["'\s]+|["'\s]+$/g, '');
+                $('gemini-api-key-input').value = val;
                 state.apiKey = val;
                 localStorage.setItem('lexipage_gemini_key', val);
                 updateApiKeyUI();
                 if (window.cloudSync && window.cloudSync.saveUserApiKey) {
                     await window.cloudSync.saveUserApiKey(val).catch(() => {});
                 }
-                showToast(val ? 'Zapisano Twój prywatny klucz Gemini AI.' : 'Usunięto klucz Gemini AI.');
-            });
-
-            $('google-auth-btn')?.addEventListener('click', async () => {
-                if (!window.cloudSync || !window.cloudSync.signInGoogle) {
-                    showToast('Moduł logowania Google jeszcze się ładuje — spróbuj za sekundę.');
+                if (!val) {
+                    showToast('Usunięto klucz Gemini AI.');
                     return;
                 }
-                if (window.cloudSync.user && !window.cloudSync.user.isAnonymous) {
-                    await window.cloudSync.signOutUser();
-                    showToast('Wylogowano z konta Google.');
-                } else {
-                    try {
-                        await window.cloudSync.signInGoogle();
-                    } catch (err) {
-                        const host = (window.location.hostname || '').replace(/^https?:\/\//, '');
-                        if (err?.code === 'auth/unauthorized-domain') {
-                            showToast(`Dodaj domenę "${host}" w Firebase → Authentication → Authorized domains.`);
-                        } else {
-                            showToast(`Błąd logowania Google: ${err?.message || err}`);
-                        }
-                    }
+                state.aiEnabled = true;
+                localStorage.setItem('lexipage_ai_enabled', 'true');
+                updateTranslationToggleButtons();
+                showToast('Zapisano klucz — sprawdzam połączenie z Gemini AI...');
+                try {
+                    await callGemini('Odpowiedz jednym słowem: OK', false);
+                    showToast('Połączono z Gemini AI! Tryb AI: ON jest aktywny.');
+                } catch (err) {
+                    showToast(`Klucz zapisany, ale Google zwrócił błąd: ${err.message}`);
                 }
             });
 
