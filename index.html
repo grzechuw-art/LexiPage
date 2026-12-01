@@ -681,11 +681,12 @@
                     if (authInProgress) return;
                     authInProgress = true;
                     try {
-                        const isMobileOrSafari = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-                        if (isMobileOrSafari) {
+                        await signInWithPopup(auth, googleProvider);
+                    } catch (popupErr) {
+                        if (popupErr?.code === 'auth/popup-blocked') {
                             await signInWithRedirect(auth, googleProvider);
                         } else {
-                            await signInWithPopup(auth, googleProvider);
+                            throw popupErr;
                         }
                     } finally {
                         authInProgress = false;
