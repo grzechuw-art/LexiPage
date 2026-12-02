@@ -16,9 +16,10 @@
     <!-- Ikony Lucide -->
     <script src="https://unpkg.com/lucide@latest"></script>
 
-    <!-- Obsługa PDF (PDF.js) oraz EPUB (JSZip) -->
+    <!-- Obsługa PDF (PDF.js), EPUB (JSZip) oraz OCR (Tesseract.js dla zeskanowanych PDF) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
     <style>
         :root {
@@ -535,8 +536,25 @@
                         <div id="instant-books-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
                     </div>
 
+                    <!-- Generator pełnych wielostronicowych opowiadań / książek AI -->
+                    <div style="background-color: var(--accent-soft); border-color: var(--accent);" class="p-3 rounded-2xl border space-y-2">
+                        <p style="color: var(--accent);" class="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                            <span>Stwórz dłuższą książkę / opowiadanie z AI (na wybrany temat):</span>
+                        </p>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input type="text" id="ai-story-topic-input" placeholder="Np. Kryminał w Oslo, Podróż po Hiszpanii, Rozmowy w pracy..." style="background-color: var(--bg-surface); border-color: var(--border-color);" class="flex-1 px-3 py-2 rounded-xl border text-xs focus:outline-none">
+                            <select id="ai-story-level-select" style="background-color: var(--bg-surface); border-color: var(--border-color);" class="px-2.5 py-2 rounded-xl border text-xs font-bold">
+                                <option value="A2">Poziom A2</option>
+                                <option value="B1" selected>Poziom B1</option>
+                                <option value="B2">Poziom B2</option>
+                            </select>
+                            <button type="button" id="ai-generate-story-btn" style="background-color: var(--accent); color: #fff;" class="px-3.5 py-2 rounded-xl text-xs font-bold shrink-0">Generuj książkę</button>
+                        </div>
+                    </div>
+
                     <div class="pt-2 border-t" style="border-color: var(--border-color);">
-                        <p style="color: var(--text-secondary);" class="text-[11px] font-bold uppercase tracking-wider mb-2">Szukaj darmowych książek (Wikisource & Gutenberg — natychmiastowe pobieranie):</p>
+                        <p style="color: var(--text-secondary);" class="text-[11px] font-bold uppercase tracking-wider mb-2">Szukaj pełnych książek (Internet Archive, Wikisource & Gutenberg):</p>
                         <div class="flex flex-col sm:flex-row gap-2">
                             <select id="gutendex-lang-select" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="px-3 py-2.5 rounded-xl border text-xs font-semibold">
                                 <option value="no">Norweski</option>
@@ -557,7 +575,7 @@
                     <div style="background-color: var(--bg-elevated); border-color: var(--accent);" class="p-6 rounded-3xl border-2 border-dashed space-y-3">
                         <i data-lucide="file-up" class="w-10 h-10 mx-auto" style="color: var(--accent);"></i>
                         <p class="text-sm font-bold">Wybierz książkę z pamięci telefonu lub komputera</p>
-                        <p style="color: var(--text-secondary);" class="text-xs">Obsługiwane formaty: <strong>PDF, EPUB, TXT</strong> (Pliki z iCloud / Dysku Google działają od razu).</p>
+                        <p style="color: var(--text-secondary);" class="text-xs">Obsługiwane formaty: <strong>PDF (również zeskanowane — z automatycznym OCR!), EPUB, TXT</strong> oraz zdjęcia stron (<strong>JPG, PNG</strong>).</p>
                         <label for="file-upload-input" style="background-color: var(--accent); color: #fff;" class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl text-xs font-bold cursor-pointer shadow-md">
                             <i data-lucide="folder-open" class="w-4 h-4"></i>
                             <span>Wybierz plik z urządzenia</span>
@@ -1885,74 +1903,88 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
 
         async function fetchWikisourceBookText(lang, pageTitle) {
             const wikiLang = lang === 'no' ? 'no' : (LANG_CONFIG[lang] ? lang : 'en');
-            const apiUrl = `https://${wikiLang}.wikisource.org/w/api.php?action=query&prop=extracts&explaintext=1&titles=${encodeURIComponent(pageTitle)}&format=json&origin=*`;
-            const res = await fetch(apiUrl);
-            if (!res.ok) throw new Error('Błąd połączenia z Wikisource.');
-            const data = await res.json();
-            const pages = data?.query?.pages || {};
+            // Pobierz podstrony/rozdziały książki (do 40 rozdziałów) ORAZ treść strony głównej
+            const [mainRes, subRes] = await Promise.all([
+                fetch(`https://${wikiLang}.wikisource.org/w/api.php?action=query&prop=extracts&explaintext=1&titles=${encodeURIComponent(pageTitle)}&format=json&origin=*`).then(r => r.json()),
+                fetch(`https://${wikiLang}.wikisource.org/w/api.php?action=query&list=prefixsearch&pssearch=${encodeURIComponent(pageTitle + '/')}&pslimit=40&format=json&origin=*`).then(r => r.json())
+            ]);
+
+            const pages = mainRes?.query?.pages || {};
             const firstPage = Object.values(pages)[0];
-            let text = (firstPage?.extract || '').trim();
+            let mainText = (firstPage?.extract || '').trim();
+            const subTitles = (subRes?.query?.prefixsearch || [])
+                .map(s => s.title)
+                .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
-            // Jeśli strona główna to spis rozdziałów (krótka), pobierz połączoną treść podstron
-            if (text.length < 700) {
-                const subRes = await fetch(`https://${wikiLang}.wikisource.org/w/api.php?action=query&list=prefixsearch&pssearch=${encodeURIComponent(pageTitle + '/')}&pslimit=12&format=json&origin=*`);
-                const subData = await subRes.json();
-                const subTitles = (subData?.query?.prefixsearch || []).map(s => s.title);
-                if (subTitles.length > 0) {
-                    const batchUrl = `https://${wikiLang}.wikisource.org/w/api.php?action=query&prop=extracts&explaintext=1&titles=${encodeURIComponent(subTitles.join('|'))}&format=json&origin=*`;
-                    const batchRes = await fetch(batchUrl);
-                    const batchData = await batchRes.json();
-                    const combined = Object.values(batchData?.query?.pages || {})
-                        .sort((a, b) => (a.title || '').localeCompare(b.title || ''))
-                        .map(p => (p.extract || '').trim())
-                        .filter(Boolean)
-                        .join('\n\n');
-                    if (combined.length > text.length) text = combined;
+            let chaptersText = '';
+            if (subTitles.length > 0) {
+                // Pobierz treść rozdziałów partiami po 20 tytułów
+                const chunks = [];
+                for (let i = 0; i < subTitles.length; i += 20) {
+                    const slice = subTitles.slice(i, i + 20);
+                    const batchUrl = `https://${wikiLang}.wikisource.org/w/api.php?action=query&prop=extracts&explaintext=1&titles=${encodeURIComponent(slice.join('|'))}&format=json&origin=*`;
+                    const batchData = await fetch(batchUrl).then(r => r.json());
+                    const batchPages = Object.values(batchData?.query?.pages || {})
+                        .sort((a, b) => (a.title || '').localeCompare(b.title || '', undefined, { numeric: true }));
+                    batchPages.forEach((p) => {
+                        const chapterBody = (p.extract || '').trim();
+                        if (chapterBody.length > 80) {
+                            const chapterName = (p.title || '').split('/').pop();
+                            chunks.push(`${chapterName}\n\n${chapterBody}`);
+                        }
+                    });
                 }
+                chaptersText = chunks.join('\n\n');
             }
 
-            if (!text || text.length < 180) {
-                throw new Error('Ta strona w Wikisource jest tylko indeksem bez tekstu.');
+            const finalText = chaptersText.length > mainText.length ? chaptersText : mainText;
+            if (!finalText || finalText.length < 350) {
+                throw new Error('Ta pozycja jest tylko spisem bez rozdziałów. Wybierz inny tytuł lub wynik z Internet Archive.');
             }
+            return finalText;
+        }
+
+        async function fetchInternetArchiveBookText(identifier) {
+            const metaRes = await fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}`);
+            if (!metaRes.ok) throw new Error('Brak metadanych Internet Archive.');
+            const meta = await metaRes.json();
+            const files = Array.isArray(meta.files) ? meta.files : [];
+            const txtFile = files.find(f => /_djvu\.txt$/i.test(f.name))
+                || files.find(f => /\.txt$/i.test(f.name) && !/meta|files|reviews/i.test(f.name));
+            if (!txtFile) throw new Error('Brak pliku tekstowego dla tej pozycji.');
+
+            const downloadUrl = `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(txtFile.name)}`;
+            const txtRes = await fetch(downloadUrl);
+            if (!txtRes.ok) throw new Error('Nie udało się pobrać tekstu z Internet Archive.');
+            const text = await txtRes.text();
+            if (!text || text.length < 500) throw new Error('Plik tekstowy jest pusty.');
             return text;
         }
 
         async function fetchFastBookText(bookId, formats = {}, fallbackTitle = '', fallbackLang = 'en') {
             const directCacheTxt = `https://www.gutenberg.org/cache/epub/${bookId}/pg${bookId}.txt`;
             const directFilesTxt = `https://www.gutenberg.org/files/${bookId}/${bookId}-0.txt`;
-            const directFilesAscii = `https://www.gutenberg.org/files/${bookId}/${bookId}.txt`;
             const formatTxt = formats['text/plain; charset=utf-8'] || formats['text/plain'] || formats['text/plain; charset=us-ascii'];
-            const formatHtml = formats['text/html; charset=utf-8'] || formats['text/html'];
 
-            const urlsToTry = [formatTxt, directCacheTxt, directFilesTxt, directFilesAscii, formatHtml].filter(Boolean);
+            const urlsToTry = [formatTxt, directCacheTxt, directFilesTxt].filter(Boolean);
             const requests = [];
 
             urlsToTry.forEach((targetUrl) => {
                 const cleanHttps = targetUrl.replace(/^http:\/\//i, 'https://');
                 requests.push(`https://corsproxy.io/?${encodeURIComponent(cleanHttps)}`);
                 requests.push(`https://api.allorigins.win/raw?url=${encodeURIComponent(cleanHttps)}`);
-                requests.push(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(cleanHttps)}`);
             });
 
             const fetchSingle = async (proxyUrl) => {
                 const controller = new AbortController();
-                const timer = setTimeout(() => controller.abort(), 9000);
+                const timer = setTimeout(() => controller.abort(), 7000);
                 try {
                     const res = await fetch(proxyUrl, { signal: controller.signal });
                     clearTimeout(timer);
                     if (!res.ok) throw new Error('HTTP ' + res.status);
-                    let text = await res.text();
-                    if (!text || text.length < 400) throw new Error('Za krótka odpowiedź');
-                    if (/Access Denied|403 Forbidden|Just a moment\.\.\./i.test(text.slice(0, 600))) {
-                        throw new Error('Blokada proxy');
-                    }
-                    if (/<html/i.test(text.slice(0, 500))) {
-                        const docHtml = new DOMParser().parseFromString(text, 'text/html');
-                        const paras = Array.from(docHtml.querySelectorAll('p'))
-                            .map(p => p.textContent.trim())
-                            .filter(t => t.length > 20);
-                        if (paras.length < 4) throw new Error('Brak treści książki w HTML');
-                        text = paras.join('\n\n');
+                    const text = await res.text();
+                    if (!text || text.length < 500 || /Access Denied|403 Forbidden|Just a moment/i.test(text.slice(0, 600))) {
+                        throw new Error('Blokada');
                     }
                     return text;
                 } catch (e) {
@@ -1964,17 +1996,15 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             try {
                 return await Promise.any(requests.map(u => fetchSingle(u)));
             } catch (aggErr) {
-                // Automatyczny fallback do otwartego API Wikisource po tytule książki
                 if (fallbackTitle) {
                     const wikiLang = fallbackLang === 'no' ? 'no' : (LANG_CONFIG[fallbackLang] ? fallbackLang : 'en');
-                    const sRes = await fetch(`https://${wikiLang}.wikisource.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(fallbackTitle)}&srlimit=3&format=json&origin=*`);
-                    const sData = await sRes.json();
-                    const hit = sData?.query?.search?.[0];
+                    const sRes = await fetch(`https://${wikiLang}.wikisource.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(fallbackTitle)}&srlimit=3&format=json&origin=*`).then(r => r.json());
+                    const hit = (sRes?.query?.search || []).find(h => !/^(Forfatter|Author|Kategori|Category):/i.test(h.title));
                     if (hit?.title) {
                         return await fetchWikisourceBookText(wikiLang, hit.title);
                     }
                 }
-                throw new Error('Nie udało się pobrać tej pozycji. Wybierz wynik oznaczony jako „Wikisource (100% działa)” powyżej.');
+                throw new Error('Gutenberg zablokował pobieranie tej książki. Wybierz wynik z Internet Archive lub Wikisource.');
             }
         }
 
@@ -1982,25 +2012,30 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             const lang = $('gutendex-lang-select').value;
             const query = $('gutendex-search-input').value.trim();
             const resultsEl = $('gutendex-results');
-            resultsEl.innerHTML = `<p style="color: var(--text-secondary);" class="text-xs py-4 text-center">Szukam w Wikisource i katalogu książek...</p>`;
+            resultsEl.innerHTML = `<p style="color: var(--text-secondary);" class="text-xs py-4 text-center">Szukam pełnych książek w Internet Archive, Wikisource i Gutenberg...</p>`;
 
             const wikiLang = lang === 'no' ? 'no' : (LANG_CONFIG[lang] ? lang : 'en');
-            const defaultWikiTerm = query || (lang === 'no' ? 'Ibsen' : lang === 'es' ? 'Cervantes' : lang === 'de' ? 'Goethe' : 'Sherlock');
+            const iaLangMap = { no: 'norwegian', en: 'english', es: 'spanish', de: 'german', fr: 'french', it: 'italian' };
+            const iaLang = iaLangMap[lang] || 'english';
+            const defaultTerm = query || (lang === 'no' ? 'Ibsen' : lang === 'es' ? 'Cervantes' : lang === 'de' ? 'Goethe' : 'Sherlock Holmes');
 
             try {
-                const [wikiRes, gutenRes] = await Promise.allSettled([
-                    fetch(`https://${wikiLang}.wikisource.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(defaultWikiTerm)}&srlimit=8&format=json&origin=*`).then(r => r.json()),
+                const iaQuery = `(${defaultTerm}) AND mediatype:(texts) AND language:(${iaLang}) AND format:(DjVuTXT)`;
+                const [iaRes, wikiRes, gutenRes] = await Promise.allSettled([
+                    fetch(`https://archive.org/advancedsearch.php?q=${encodeURIComponent(iaQuery)}&fl[]=identifier,title,creator&rows=7&output=json`).then(r => r.json()),
+                    fetch(`https://${wikiLang}.wikisource.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(defaultTerm)}&srlimit=8&format=json&origin=*`).then(r => r.json()),
                     fetch(`https://gutendex.com/books/?languages=${encodeURIComponent(lang)}${query ? `&search=${encodeURIComponent(query)}` : ''}`).then(r => r.json())
                 ]);
 
                 resultsEl.innerHTML = '';
                 let totalShown = 0;
 
-                // 1. Wyniki z Wikisource (natywny CORS — otwierają się zawsze w 0.3s bez proxy!)
-                const wikiItems = wikiRes.status === 'fulfilled' ? (wikiRes.value?.query?.search || []) : [];
-                wikiItems.forEach((w) => {
+                // 1. Wyniki z Internet Archive (pełne książki w .txt, bez proxy i bez indeksów!)
+                const iaDocs = iaRes.status === 'fulfilled' ? (iaRes.value?.response?.docs || []) : [];
+                iaDocs.forEach((docItem) => {
+                    if (!docItem.identifier || !docItem.title) return;
                     totalShown++;
-                    const cleanSnippet = (w.snippet || '').replace(/<[^>]+>/g, '');
+                    const creator = Array.isArray(docItem.creator) ? docItem.creator[0] : (docItem.creator || 'Internet Archive');
                     const row = document.createElement('div');
                     row.style.backgroundColor = 'var(--bg-elevated)';
                     row.style.borderColor = 'var(--accent)';
@@ -2008,22 +2043,62 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                     row.innerHTML = `
                         <div class="min-w-0">
                             <div class="flex items-center gap-1.5">
-                                <span style="background-color: var(--accent-soft); color: var(--accent);" class="px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0">Wikisource • Szybkie</span>
+                                <span style="background-color: var(--accent-soft); color: var(--accent);" class="px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0">Pełna książka • Archive</span>
+                                <p class="text-xs font-bold truncate">${docItem.title}</p>
+                            </div>
+                            <p style="color: var(--text-secondary);" class="text-[11px] truncate mt-0.5">${creator}</p>
+                        </div>
+                        <button type="button" style="background-color: var(--accent); color: #fff;" class="load-ia-btn px-3.5 py-2 rounded-xl text-xs font-bold shrink-0">Otwórz</button>
+                    `;
+                    row.querySelector('.load-ia-btn').addEventListener('click', async () => {
+                        $('library-modal').classList.add('hidden');
+                        $('reader-loading-text').textContent = `Pobieram książkę „${docItem.title}”...`;
+                        $('reader-loading').classList.remove('hidden');
+                        try {
+                            const fullText = await fetchInternetArchiveBookText(docItem.identifier);
+                            state.learningLang = lang;
+                            $('learning-lang-select').value = lang;
+                            loadDocument(docItem.title, fullText.slice(0, 350000));
+                            showToast(`Otwarto książkę: ${docItem.title}`);
+                        } catch (e) {
+                            showToast(e.message);
+                        } finally {
+                            $('reader-loading').classList.add('hidden');
+                        }
+                    });
+                    resultsEl.appendChild(row);
+                });
+
+                // 2. Wyniki z Wikisource (odfiltrowane strony autorów/kategorii, z automatycznym łączeniem wszystkich rozdziałów)
+                const wikiItems = (wikiRes.status === 'fulfilled' ? (wikiRes.value?.query?.search || []) : [])
+                    .filter(w => !/^(Forfatter|Author|Kategori|Category|Wikisource|Mal|Template|Hjelp|Help):/i.test(w.title));
+
+                wikiItems.forEach((w) => {
+                    totalShown++;
+                    const cleanSnippet = (w.snippet || '').replace(/<[^>]+>/g, '');
+                    const row = document.createElement('div');
+                    row.style.backgroundColor = 'var(--bg-elevated)';
+                    row.style.borderColor = 'var(--border-color)';
+                    row.className = 'p-3 rounded-2xl border flex items-center justify-between gap-3';
+                    row.innerHTML = `
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                <span style="background-color: var(--accent-soft); color: var(--accent);" class="px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0">Wikisource • Rozdziały</span>
                                 <p class="text-xs font-bold truncate">${w.title}</p>
                             </div>
-                            <p style="color: var(--text-secondary);" class="text-[11px] truncate mt-0.5">${cleanSnippet || 'Pełny tekst z biblioteki Wikisource'}</p>
+                            <p style="color: var(--text-secondary);" class="text-[11px] truncate mt-0.5">${cleanSnippet || 'Pełny tekst na Wikisource'}</p>
                         </div>
                         <button type="button" style="background-color: var(--accent); color: #fff;" class="load-wiki-btn px-3.5 py-2 rounded-xl text-xs font-bold shrink-0">Otwórz</button>
                     `;
                     row.querySelector('.load-wiki-btn').addEventListener('click', async () => {
                         $('library-modal').classList.add('hidden');
-                        $('reader-loading-text').textContent = `Otwieram „${w.title}”...`;
+                        $('reader-loading-text').textContent = `Pobieram rozdziały „${w.title}”...`;
                         $('reader-loading').classList.remove('hidden');
                         try {
                             const fullText = await fetchWikisourceBookText(wikiLang, w.title);
                             state.learningLang = lang;
                             $('learning-lang-select').value = lang;
-                            loadDocument(w.title, fullText.slice(0, 320000));
+                            loadDocument(w.title, fullText.slice(0, 350000));
                             showToast(`Otwarto: ${w.title}`);
                         } catch (e) {
                             showToast(e.message);
@@ -2034,14 +2109,11 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                     resultsEl.appendChild(row);
                 });
 
-                // 2. Wyniki z Project Gutenberg (z fallbackiem do Wikisource)
-                const books = gutenRes.status === 'fulfilled'
-                    ? (gutenRes.value?.results || []).filter(b => b.media_type === 'Text').slice(0, 6)
-                    : [];
-
-                books.forEach((b) => {
+                // 3. Wyniki z Project Gutenberg (Gutendex)
+                const gutenBooks = gutenRes.status === 'fulfilled' ? (gutenRes.value?.results || []).slice(0, 6) : [];
+                gutenBooks.forEach((b) => {
                     totalShown++;
-                    const author = b.authors?.[0]?.name || 'Autor nieznany';
+                    const author = (b.authors && b.authors[0]?.name) || 'Project Gutenberg';
                     const row = document.createElement('div');
                     row.style.backgroundColor = 'var(--bg-elevated)';
                     row.style.borderColor = 'var(--border-color)';
@@ -2054,21 +2126,17 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                             </div>
                             <p style="color: var(--text-secondary);" class="text-[11px] truncate mt-0.5">${author}</p>
                         </div>
-                        <button type="button" style="background-color: var(--bg-surface); border-color: var(--accent); color: var(--accent);" class="load-gutenberg-btn px-3.5 py-2 rounded-xl border text-xs font-bold shrink-0">Otwórz</button>
+                        <button type="button" style="background-color: var(--accent); color: #fff;" class="load-guten-btn px-3.5 py-2 rounded-xl text-xs font-bold shrink-0">Otwórz</button>
                     `;
-                    row.querySelector('.load-gutenberg-btn').addEventListener('click', async () => {
+                    row.querySelector('.load-guten-btn').addEventListener('click', async () => {
                         $('library-modal').classList.add('hidden');
                         $('reader-loading-text').textContent = `Pobieram „${b.title}”...`;
                         $('reader-loading').classList.remove('hidden');
                         try {
-                            const rawBook = await fetchFastBookText(b.id, b.formats || {}, b.title, lang);
-                            const cleaned = rawBook
-                                .replace(/^[\s\S]*?\*\*\* START OF[\s\S]*?\*\*\*/i, '')
-                                .replace(/\*\*\* END OF[\s\S]*$/i, '')
-                                .trim();
+                            const fullText = await fetchFastBookText(b.id, b.formats || {}, b.title, lang);
                             state.learningLang = lang;
                             $('learning-lang-select').value = lang;
-                            loadDocument(b.title, cleaned.slice(0, 320000));
+                            loadDocument(b.title, fullText.slice(0, 350000));
                             showToast(`Otwarto: ${b.title}`);
                         } catch (e) {
                             showToast(e.message);
@@ -2080,11 +2148,52 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                 });
 
                 if (totalShown === 0) {
-                    resultsEl.innerHTML = `<p style="color: var(--text-secondary);" class="text-xs py-4 text-center">Brak wyników dla tego zapytania.</p>`;
+                    resultsEl.innerHTML = `<p style="color: var(--text-secondary);" class="text-xs py-4 text-center">Brak wyników. Spróbuj wpisać inne hasło lub użyj generatora AI powyżej.</p>`;
                 }
             } catch (err) {
-                resultsEl.innerHTML = `<p class="text-xs text-red-400 py-4 text-center">Błąd połączenia z katalogiem książek.</p>`;
+                resultsEl.innerHTML = `<p class="text-xs text-red-400 py-3 text-center">Błąd wyszukiwania: ${err.message}</p>`;
             }
+        }
+
+        async function ocrImageDataUrl(dataUrl) {
+            const cleanKey = (state.apiKey || '').replace(/^["'\s]+|["'\s]+$/g, '');
+            const base64Data = dataUrl.split(',')[1];
+
+            // 1. Jeśli użytkownik ma klucz Gemini AI — użyj szybkiego i dokładnego OCR Gemini Vision
+            if (cleanKey && base64Data) {
+                try {
+                    const model = (cachedGeminiModels && cachedGeminiModels[0]) || 'gemini-2.5-flash-lite';
+                    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{
+                                parts: [
+                                    { text: 'Przepisz dokładnie cały tekst z tego skanu strony książki zachowując podział na akapity. Zwróć wyłącznie sam przepisany tekst bez żadnego komentarza.' },
+                                    { inlineData: { mimeType: 'image/jpeg', data: base64Data } }
+                                ]
+                            }],
+                            generationConfig: { temperature: 0.1, maxOutputTokens: 2048 }
+                        })
+                    });
+                    if (res.ok) {
+                        const data = await res.json();
+                        const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                        if (txt.trim().length > 10) return txt.trim();
+                    }
+                } catch (e) {}
+            }
+
+            // 2. Darmowy lokalny fallback OCR (Tesseract.js w przeglądarce)
+            if (window.Tesseract) {
+                const tessLangMap = { no: 'nor', en: 'eng', es: 'spa', de: 'deu', fr: 'fra', it: 'ita' };
+                const tLang = tessLangMap[state.learningLang] || 'eng';
+                const result = await Tesseract.recognize(dataUrl, tLang);
+                return (result?.data?.text || '').trim();
+            }
+
+            throw new Error('Brak silnika OCR. Dodaj klucz Gemini AI lub odśwież stronę.');
         }
 
         async function handleFileUpload(file) {
@@ -2099,6 +2208,18 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                 if (ext === 'txt') {
                     const text = await file.text();
                     loadDocument(name, text);
+                } else if (['jpg', 'jpeg', 'png', 'webp'].includes(ext)) {
+                    $('reader-loading-text').textContent = `Rozpoznaję tekst ze zdjęcia (OCR)...`;
+                    const reader = new FileReader();
+                    const dataUrl = await new Promise((resolve, reject) => {
+                        reader.onload = () => resolve(reader.result);
+                        reader.onerror = reject;
+                        reader.readAsDataURL(file);
+                    });
+                    const ocrText = await ocrImageDataUrl(dataUrl);
+                    if (!ocrText) throw new Error('Nie udało się odczytać tekstu ze zdjęcia.');
+                    loadDocument(name, ocrText);
+                    showToast('Odczytano tekst ze zdjęcia (OCR)!');
                 } else if (ext === 'pdf' && window.pdfjsLib) {
                     const buf = await file.arrayBuffer();
                     const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
@@ -2109,7 +2230,36 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                         const content = await page.getTextContent();
                         full += content.items.map(it => it.str).join(' ') + '\n\n';
                     }
-                    loadDocument(name, full);
+
+                    // Jeśli PDF jest zeskanowany (brak warstwy tekstowej), uruchom automatyczny OCR stron!
+                    if (full.replace(/\s+/g, '').length < 40) {
+                        const ocrPagesLimit = Math.min(pdf.numPages, 25);
+                        let ocrCollected = '';
+                        const canvas = document.createElement('canvas');
+                        const ctx = canvas.getContext('2d');
+
+                        for (let p = 1; p <= ocrPagesLimit; p++) {
+                            $('reader-loading-text').textContent = `Wykryto zeskanowany PDF — rozpoznaję stronę ${p} z ${ocrPagesLimit} (OCR)...`;
+                            const page = await pdf.getPage(p);
+                            const viewport = page.getViewport({ scale: 1.75 });
+                            canvas.width = viewport.width;
+                            canvas.height = viewport.height;
+                            await page.render({ canvasContext: ctx, viewport }).promise;
+                            const pageImgUrl = canvas.toDataURL('image/jpeg', 0.85);
+                            const pageText = await ocrImageDataUrl(pageImgUrl);
+                            if (pageText) {
+                                ocrCollected += pageText + '\n\n';
+                            }
+                        }
+
+                        if (!ocrCollected.trim()) {
+                            throw new Error('Nie udało się odczytać tekstu z zeskanowanego PDF-a.');
+                        }
+                        loadDocument(name, ocrCollected);
+                        showToast(`Odczytano zeskanowany PDF (${ocrPagesLimit} str. OCR) i zapisano w chmurze!`);
+                    } else {
+                        loadDocument(name, full);
+                    }
                 } else if (ext === 'epub' && window.JSZip) {
                     const buf = await file.arrayBuffer();
                     const zip = await JSZip.loadAsync(buf);
@@ -2122,7 +2272,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                     }
                     loadDocument(name, full);
                 } else {
-                    showToast('Obsługiwane formaty to PDF, EPUB oraz TXT.');
+                    showToast('Obsługiwane formaty to PDF (również skany), EPUB, TXT oraz zdjęcia JPG/PNG.');
                 }
             } catch (err) {
                 showToast(`Nie udało się otworzyć pliku: ${err.message}`);
@@ -2529,35 +2679,34 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             $('close-library-modal')?.addEventListener('click', () => $('library-modal').classList.add('hidden'));
             $('gutendex-search-btn')?.addEventListener('click', searchGutendexBooks);
 
-            const switchLibTab = (active) => {
+            const switchLibraryTab = (active) => {
                 ['books', 'file', 'paste'].forEach(t => {
-                    $(`lib-${t}-view`).classList.toggle('hidden', t !== active);
-                    $(`tab-lib-${t}`).style.borderColor = t === active ? 'var(--accent)' : 'transparent';
-                    $(`tab-lib-${t}`).style.color = t === active ? 'var(--accent)' : 'var(--text-secondary)';
+                    $(`lib-${t}-view`)?.classList.toggle('hidden', t !== active);
+                    const tabBtn = $(`tab-lib-${t}`);
+                    if (tabBtn) {
+                        tabBtn.style.borderColor = t === active ? 'var(--accent)' : 'transparent';
+                        tabBtn.style.color = t === active ? 'var(--accent)' : 'var(--text-secondary)';
+                    }
                 });
             };
-            $('tab-lib-books')?.addEventListener('click', () => switchLibTab('books'));
-            $('tab-lib-file')?.addEventListener('click', () => switchLibTab('file'));
-            $('tab-lib-paste')?.addEventListener('click', () => switchLibTab('paste'));
+            $('tab-lib-books')?.addEventListener('click', () => switchLibraryTab('books'));
+            $('tab-lib-file')?.addEventListener('click', () => switchLibraryTab('file'));
+            $('tab-lib-paste')?.addEventListener('click', () => switchLibraryTab('paste'));
 
-            $('fetch-url-btn')?.addEventListener('click', async () => {
-                const url = $('article-url-input').value.trim();
-                if (!url) return;
+            $('ai-generate-story-btn')?.addEventListener('click', async () => {
+                const topic = $('ai-story-topic-input').value.trim() || 'Tajemnicza podróż w górach';
+                const level = $('ai-story-level-select').value || 'B1';
+                const langName = (LANG_CONFIG[state.learningLang] || LANG_CONFIG.no).name;
                 $('library-modal').classList.add('hidden');
-                $('reader-loading-text').textContent = 'Pobieram artykuł...';
+                $('reader-loading-text').textContent = `Piszę wielostronicową historię w języku ${langName} (${level})...`;
                 $('reader-loading').classList.remove('hidden');
                 try {
-                    const res = await fetch(`https://corsproxy.io/?${encodeURIComponent(url)}`);
-                    const html = await res.text();
-                    const docHtml = new DOMParser().parseFromString(html, 'text/html');
-                    const title = docHtml.querySelector('title')?.textContent?.trim() || url;
-                    const paragraphs = Array.from(docHtml.querySelectorAll('p'))
-                        .map(p => p.textContent.trim())
-                        .filter(t => t.length > 35);
-                    if (!paragraphs.length) throw new Error('Nie znaleziono treści artykułu.');
-                    loadDocument(title, paragraphs.join('\n\n'));
+                    const prompt = `Napisz wciągające, bogate w dialogi i naturalne słownictwo opowiadanie w języku ${langName} na poziomie ${level} na temat: "${topic}". Podziel tekst na 4 wyraźne rozdziały (ok. 1100-1400 słów łącznie), używaj naturalnego języka codziennego. Zwróć wyłącznie sam tekst opowiadania po ${langName} (bez polskich komentarzy).`;
+                    const storyText = await callGemini(prompt, false);
+                    loadDocument(`${topic} (${level})`, storyText);
+                    showToast(`Wygenerowano i zapisano w chmurze: ${topic}`);
                 } catch (err) {
-                    showToast(`Błąd pobierania strony: ${err.message}`);
+                    showToast(`Błąd generatora AI: ${err.message}`);
                 } finally {
                     $('reader-loading').classList.add('hidden');
                 }
@@ -2577,25 +2726,59 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             $('file-upload-input')?.addEventListener('change', (e) => {
                 if (e.target.files?.[0]) handleFileUpload(e.target.files[0]);
             });
+            const fileInputEl = $('file-upload-input');
+            if (fileInputEl) {
+                fileInputEl.setAttribute('accept', '.txt,.pdf,.epub,.jpg,.jpeg,.png,.webp');
+            }
 
-            $('open-search-btn')?.addEventListener('click', () => $('search-modal').classList.remove('hidden'));
-            $('mobile-search-trigger')?.addEventListener('click', () => $('search-modal').classList.remove('hidden'));
+            $('fetch-url-btn')?.addEventListener('click', async () => {
+                const rawUrl = $('article-url-input').value.trim();
+                if (!rawUrl) return;
+                $('library-modal').classList.add('hidden');
+                $('reader-loading-text').textContent = 'Pobieram artykuł ze strony...';
+                $('reader-loading').classList.remove('hidden');
+                try {
+                    const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(rawUrl)}`;
+                    const res = await fetch(proxyUrl);
+                    const html = await res.text();
+                    const doc = new DOMParser().parseFromString(html, 'text/html');
+                    doc.querySelectorAll('script, style, nav, footer, header').forEach(el => el.remove());
+                    const title = (doc.querySelector('title')?.textContent || rawUrl).trim();
+                    const text = (doc.body?.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+                    if (text.length < 100) throw new Error('Nie udało się wyodrębnić treści ze strony.');
+                    loadDocument(title, text);
+                } catch (err) {
+                    showToast(`Błąd pobierania linku: ${err.message}`);
+                } finally {
+                    $('reader-loading').classList.add('hidden');
+                }
+            });
+
+            // Wyszukiwanie fragmentów wewnątrz otwartej książki
+            const openSearchModal = () => $('search-modal').classList.remove('hidden');
+            $('open-search-btn')?.addEventListener('click', openSearchModal);
+            $('mobile-search-trigger')?.addEventListener('click', openSearchModal);
             $('close-search-modal')?.addEventListener('click', () => $('search-modal').classList.add('hidden'));
+
             $('book-search-btn')?.addEventListener('click', () => {
                 const q = $('book-search-input').value.trim().toLowerCase();
                 const resEl = $('book-search-results');
                 resEl.innerHTML = '';
                 if (!q) return;
-                state.pages.forEach((pText, idx) => {
-                    const pos = pText.toLowerCase().indexOf(q);
+
+                state.pages.forEach((pageTxt, idx) => {
+                    const pos = pageTxt.toLowerCase().indexOf(q);
                     if (pos !== -1) {
-                        const snippet = pText.slice(Math.max(0, pos - 45), Math.min(pText.length, pos + 95));
+                        const snippet = pageTxt.slice(Math.max(0, pos - 40), Math.min(pageTxt.length, pos + 100)).replace(/\s+/g, ' ');
                         const btn = document.createElement('button');
                         btn.type = 'button';
                         btn.style.backgroundColor = 'var(--bg-elevated)';
                         btn.style.borderColor = 'var(--border-color)';
                         btn.className = 'w-full p-3 rounded-xl border text-left text-xs space-y-1';
-                        btn.innerHTML = `<span style="color: var(--accent);" class="font-bold">Strona ${idx + 1}</span><p style="color: var(--text-secondary);">...${snippet}...</p>`;
+                        btn.innerHTML = `
+                            <span style="color: var(--accent);" class="font-bold">Strona ${idx + 1}</span>
+                            <p style="color: var(--text-secondary);" class="truncate">...${snippet}...</p>
+                        `;
                         btn.addEventListener('click', () => {
                             $('search-modal').classList.add('hidden');
                             goToPage(idx + 1);
