@@ -796,9 +796,13 @@
 
                         try {
                             const cfgDoc = await getDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'settings', 'config'));
-                            if (cfgDoc.exists() && cfgDoc.data().geminiApiKey) {
-                                if (typeof window.applyCloudApiKey === 'function') {
-                                    window.applyCloudApiKey(cfgDoc.data().geminiApiKey);
+                            if (cfgDoc.exists()) {
+                                const cfgData = cfgDoc.data();
+                                if (cfgData.geminiApiKey && typeof window.applyCloudApiKey === 'function') {
+                                    window.applyCloudApiKey(cfgData.geminiApiKey);
+                                }
+                                if (cfgData.lastActiveBookId && typeof window.onCloudLastBookUpdated === 'function') {
+                                    window.onCloudLastBookUpdated(cfgData.lastActiveBookId);
                                 }
                             }
                         } catch (e) {}
@@ -839,6 +843,19 @@
                     const user = auth.currentUser;
                     if (!user || user.isAnonymous) return;
                     await setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'books', bookData.id), bookData, { merge: true });
+                    await setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'settings', 'config'), {
+                        lastActiveBookId: bookData.id,
+                        updatedAt: Date.now()
+                    }, { merge: true });
+                };
+
+                window.cloudSync.setLastActiveBook = async (bookId) => {
+                    const user = auth.currentUser;
+                    if (!user || user.isAnonymous) return;
+                    await setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'settings', 'config'), {
+                        lastActiveBookId: bookId,
+                        updatedAt: Date.now()
+                    }, { merge: true });
                 };
 
                 window.cloudSync.deleteCloudBook = async (bookId) => {
@@ -931,6 +948,8 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             vocabulary: JSON.parse(localStorage.getItem('lexipage_vocab') || '[]'),
             readingProgress: JSON.parse(localStorage.getItem('lexipage_progress') || '{}'),
             cloudBooks: JSON.parse(localStorage.getItem('lexipage_cloud_books') || '[]'),
+            lastActiveBookId: localStorage.getItem('lexipage_last_book_id') || '',
+            userManuallyOpenedBook: false,
             vocabFilterBook: '__CURRENT__',
             currentAnalysis: null,
             selectedText: '',
@@ -938,6 +957,10 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             rangeStartIdx: null,
             flashcardIndex: 0
         };
+
+        const aiAnalysisCache = new Map();
+        let cachedGeminiModels = null;
+        let cachedGeminiKeyUsed = '';
 
         const $ = (id) => document.getElementById(id);
 
@@ -1092,12 +1115,20 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             const cleanText = (text || '').trim();
             if (!cleanText || cleanText.length < 40) return;
 
-            const isStarter = INSTANT_STARTER_BOOKS.some(b => b.title === cleanTitle);
-            if (isStarter) return;
-
             const id = getBookKey(cleanTitle);
-            // Limit Firestore 1MB na dokument (~420 tys. znaków bezpiecznie mieści się w limicie)
-            const truncatedText = cleanText.slice(0, 420000);
+            state.lastActiveBookId = id;
+            localStorage.setItem('lexipage_last_book_id', id);
+
+            const isStarter = INSTANT_STARTER_BOOKS.some(b => b.title === cleanTitle);
+            if (isStarter) {
+                if (window.cloudSync && window.cloudSync.setLastActiveBook) {
+                    window.cloudSync.setLastActiveBook(id).catch(() => {});
+                }
+                return;
+            }
+
+            // Bezpieczny limit ok. 380 tys. znaków UTF-8 (~750 KB), aby zawsze zmieścić się poniżej limitu 1 MB Firestore
+            const truncatedText = cleanText.slice(0, 380000);
             const bookEntry = {
                 id,
                 title: cleanTitle,
@@ -1106,7 +1137,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                 updatedAt: Date.now()
             };
 
-            state.cloudBooks = [bookEntry, ...state.cloudBooks.filter(b => b.id !== id)].slice(0, 20);
+            state.cloudBooks = [bookEntry, ...state.cloudBooks.filter(b => b.id !== id)].slice(0, 25);
             try {
                 localStorage.setItem('lexipage_cloud_books', JSON.stringify(state.cloudBooks));
             } catch (e) {}
@@ -1116,12 +1147,46 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                 window.cloudSync.saveCloudBook(bookEntry)
                     .then(() => {
                         if (window.cloudSync.user && !window.cloudSync.user.isAnonymous) {
-                            showToast(`Zapisano książkę „${cleanTitle}” w chmurze.`);
+                            showToast(`Zsynchronizowano książkę „${cleanTitle}” na wszystkie urządzenia.`);
                         }
                     })
                     .catch((err) => console.warn('Nie udało się zapisać książki w chmurze:', err));
             }
         }
+
+        function tryAutoResumeLastCloudBook() {
+            if (state.userManuallyOpenedBook || !state.lastActiveBookId) return;
+            const currentId = getBookKey(state.docTitle);
+            if (currentId === state.lastActiveBookId) return;
+
+            const cloudMatch = state.cloudBooks.find(b => b.id === state.lastActiveBookId);
+            if (cloudMatch && cloudMatch.text) {
+                if (cloudMatch.lang && LANG_CONFIG[cloudMatch.lang]) {
+                    state.learningLang = cloudMatch.lang;
+                    $('learning-lang-select').value = cloudMatch.lang;
+                    const ln = LANG_CONFIG[cloudMatch.lang].name;
+                    $('tutor-lang-subtitle').textContent = `${ln} → Polski`;
+                    $('trainer-lang-subtitle').textContent = `Potoczne zwroty, rozmowy, gramatyka • ${ln}`;
+                }
+                loadDocument(cloudMatch.title, cloudMatch.text, null, false);
+                showToast(`Wczytano z chmury: ${cloudMatch.title}`);
+                return;
+            }
+
+            const starterMatch = INSTANT_STARTER_BOOKS.find(b => getBookKey(b.title) === state.lastActiveBookId);
+            if (starterMatch) {
+                state.learningLang = starterMatch.lang;
+                $('learning-lang-select').value = starterMatch.lang;
+                loadDocument(starterMatch.title, starterMatch.text, null, false);
+            }
+        }
+
+        window.onCloudLastBookUpdated = (bookId) => {
+            if (!bookId) return;
+            state.lastActiveBookId = bookId;
+            localStorage.setItem('lexipage_last_book_id', bookId);
+            tryAutoResumeLastCloudBook();
+        };
 
         window.mergeCloudBooks = (booksList) => {
             if (!Array.isArray(booksList)) return;
@@ -1135,11 +1200,12 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                     }
                 }
             });
-            state.cloudBooks = Array.from(map.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 20);
+            state.cloudBooks = Array.from(map.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 25);
             try {
                 localStorage.setItem('lexipage_cloud_books', JSON.stringify(state.cloudBooks));
             } catch (e) {}
             renderCloudBooksList();
+            tryAutoResumeLastCloudBook();
         };
 
         function renderCloudBooksList() {
@@ -1206,6 +1272,9 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
         }
 
         function loadDocument(title, text, requestedPage = null, syncToCloud = true) {
+            if (syncToCloud) {
+                state.userManuallyOpenedBook = true;
+            }
             state.docTitle = title || 'Dokument';
             state.fullText = text || '';
             state.pages = splitTextIntoPages(state.fullText);
@@ -1370,52 +1439,67 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                 throw new Error('Brak klucza Gemini AI. Wklej klucz AIzaSy... w Ustawieniach.');
             }
 
-            let candidateModels = [];
-            try {
-                const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(cleanKey)}`);
-                const listData = await listRes.json();
-                if (!listRes.ok) {
-                    throw new Error(listData?.error?.message || `Błąd autoryzacji klucza (${listRes.status})`);
-                }
-                if (Array.isArray(listData.models)) {
-                    candidateModels = listData.models
-                        .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
-                        .map(m => m.name.replace(/^models\//, ''))
-                        .filter(name => /gemini/i.test(name) && !/embedding|imagen|veo|aqa|robotics|computer-use|deep-research/i.test(name));
+            // Cache wykrytej listy modeli na całą sesję — oszczędza 1 pełne zapytanie sieciowe przy każdym kliknięciu słowa!
+            if (!cachedGeminiModels || cachedGeminiKeyUsed !== cleanKey) {
+                let discovered = [];
+                try {
+                    const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(cleanKey)}`);
+                    const listData = await listRes.json();
+                    if (!listRes.ok) {
+                        throw new Error(listData?.error?.message || `Błąd autoryzacji klucza (${listRes.status})`);
+                    }
+                    if (Array.isArray(listData.models)) {
+                        discovered = listData.models
+                            .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+                            .map(m => m.name.replace(/^models\//, ''))
+                            .filter(name => /gemini/i.test(name) && !/embedding|imagen|veo|aqa|robotics|computer-use|deep-research|tts|audio|live/i.test(name));
 
-                    candidateModels.sort((a, b) => {
-                        const score = (n) => {
-                            let s = 0;
-                            if (/flash/i.test(n)) s += 100;
-                            if (/3/.test(n)) s += 50;
-                            if (/2\.5/.test(n)) s += 40;
-                            if (/2\.0/.test(n)) s += 30;
-                            if (/lite/i.test(n)) s -= 5;
-                            if (/pro/i.test(n)) s += 20;
-                            return s;
-                        };
-                        return score(b) - score(a);
-                    });
+                        discovered.sort((a, b) => {
+                            const score = (n) => {
+                                let s = 0;
+                                if (/flash-lite/i.test(n)) s += 130;
+                                else if (/flash/i.test(n)) s += 110;
+                                if (/3/.test(n)) s += 50;
+                                if (/2\.5/.test(n)) s += 40;
+                                if (/2\.0/.test(n)) s += 30;
+                                if (/pro/i.test(n)) s += 10;
+                                return s;
+                            };
+                            return score(b) - score(a);
+                        });
+                    }
+                } catch (listErr) {
+                    throw listErr;
                 }
-            } catch (listErr) {
-                throw listErr;
-            }
 
-            if (!candidateModels.length) {
-                candidateModels = ['gemini-3-flash-preview', 'gemini-3.1-flash-lite-preview', 'gemini-flash-latest'];
+                cachedGeminiModels = discovered.length
+                    ? discovered
+                    : ['gemini-3.1-flash-lite-preview', 'gemini-3-flash-preview', 'gemini-flash-latest'];
+                cachedGeminiKeyUsed = cleanKey;
             }
 
             let lastErr = null;
 
-            for (const model of candidateModels.slice(0, 6)) {
+            for (const model of cachedGeminiModels.slice(0, 4)) {
                 try {
                     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cleanKey)}`;
-                    const body = {
-                        contents: [{ parts: [{ text: prompt }] }]
+                    const generationConfig = {
+                        temperature: 0.25,
+                        maxOutputTokens: jsonMode ? 550 : 750
                     };
-                    if (jsonMode) {
-                        body.generationConfig = { responseMimeType: 'application/json' };
+                    // Wyłączamy długie „myślenie” w modelach Gemini 2.5 / 3.x, żeby odpowiedź wracała w ~0.6s
+                    if (/2\.5|3/.test(model)) {
+                        generationConfig.thinkingConfig = { thinkingBudget: 0 };
                     }
+                    if (jsonMode) {
+                        generationConfig.responseMimeType = 'application/json';
+                    }
+
+                    const body = {
+                        contents: [{ parts: [{ text: prompt }] }],
+                        generationConfig
+                    };
+
                     const res = await fetch(url, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
@@ -1436,6 +1520,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                     lastErr = err;
                 }
             }
+            cachedGeminiModels = null;
             throw lastErr || new Error('Nie udało się połączyć z żadnym aktywnym modelem Gemini AI.');
         }
 
@@ -1531,6 +1616,12 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                 : 'Tłumaczę słowo...';
 
             if (useAiNow) {
+                const cacheKey = `${state.learningLang}|${cleanTarget.toLowerCase()}|${(contextSentence || '').slice(0, 120)}`;
+                if (aiAnalysisCache.has(cacheKey)) {
+                    renderTutorCard(aiAnalysisCache.get(cacheKey));
+                    return;
+                }
+
                 if (!state.apiKey) {
                     $('tutor-loader').classList.add('hidden');
                     $('settings-drawer').classList.remove('hidden');
@@ -1540,22 +1631,11 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                 } else {
                     try {
                         const langName = (LANG_CONFIG[state.learningLang] || LANG_CONFIG.no).name;
-                        const prompt = `Jesteś tutorem języka ${langName} dla Polaka. Przeanalizuj ${isPhrase ? 'fragment' : 'słowo'}: "${cleanTarget}" w zdaniu: "${contextSentence}".
-Zwróć wyłącznie poprawny JSON o strukturze:
-{
-  "partOfSpeech": "część mowy po polsku",
-  "baseForm": "forma podstawowa (np. bezokolicznik lub rzeczownik z rodzajnikiem)",
-  "translation": "najlepsze polskie tłumaczenie w tym kontekście",
-  "sentenceTranslation": "polskie tłumaczenie całego zdania z książki",
-  "wordBreakdown": "krótka wskazówka gramatyczna i rozbicie słowa złożonego po polsku",
-  "examples": [
-    {"target": "przykładowe zdanie 1 w języku ${langName}", "polish": "tłumaczenie polskie 1"},
-    {"target": "przykładowe zdanie 2 w języku ${langName}", "polish": "tłumaczenie polskie 2"},
-    {"target": "przykładowe zdanie 3 w języku ${langName}", "polish": "tłumaczenie polskie 3"}
-  ]
-}`;
+                        const prompt = `Tutor ${langName}→PL. Przeanalizuj ${isPhrase ? 'fragment' : 'słowo'}: "${cleanTarget}" w zdaniu: "${contextSentence}".
+Zwróć zwięzły JSON:
+{"partOfSpeech":"część mowy","baseForm":"forma podstawowa","translation":"tłumaczenie PL w kontekście","sentenceTranslation":"tłumaczenie zdania PL","wordBreakdown":"krótka wskazówka gramatyczna (max 1 zdanie)","examples":[{"target":"przykład 1 (${langName})","polish":"PL 1"},{"target":"przykład 2 (${langName})","polish":"PL 2"}]}`;
                         const aiData = await callGemini(prompt, true);
-                        renderTutorCard({
+                        const cardPayload = {
                             tag: `${aiData.partOfSpeech || 'AI'} • Gemini AI`,
                             word: cleanTarget,
                             baseForm: aiData.baseForm || '',
@@ -1564,7 +1644,9 @@ Zwróć wyłącznie poprawny JSON o strukturze:
                             sentenceTranslation: aiData.sentenceTranslation || '',
                             grammarNote: aiData.wordBreakdown || '',
                             examples: Array.isArray(aiData.examples) ? aiData.examples : []
-                        });
+                        };
+                        aiAnalysisCache.set(cacheKey, cardPayload);
+                        renderTutorCard(cardPayload);
                         return;
                     } catch (err) {
                         $('tutor-loader').classList.add('hidden');
@@ -1959,8 +2041,8 @@ Zwróć wyłącznie poprawny JSON o strukturze:
             const langName = (LANG_CONFIG[state.learningLang] || LANG_CONFIG.no).name;
             $('tutor-lang-subtitle').textContent = `${langName} → Polski`;
             $('trainer-lang-subtitle').textContent = `Potoczne zwroty, rozmowy, gramatyka • ${langName}`;
-
-            loadDocument(SAMPLE_BOOK_TITLE, SAMPLE_NORWEGIAN_TEXT);
+            loadDocument(SAMPLE_BOOK_TITLE, SAMPLE_NORWEGIAN_TEXT, null, false);
+            tryAutoResumeLastCloudBook();
 
             $('quick-toggle-gt-btn')?.addEventListener('click', () => {
                 state.gtEnabled = !state.gtEnabled;
@@ -2032,6 +2114,9 @@ Zwróć wyłącznie poprawny JSON o strukturze:
                 const val = ($('gemini-api-key-input').value || '').replace(/^["'\s]+|["'\s]+$/g, '');
                 $('gemini-api-key-input').value = val;
                 state.apiKey = val;
+                cachedGeminiModels = null;
+                cachedGeminiKeyUsed = '';
+                aiAnalysisCache.clear();
                 localStorage.setItem('lexipage_gemini_key', val);
                 updateApiKeyUI();
                 if (window.cloudSync && window.cloudSync.saveUserApiKey) {
