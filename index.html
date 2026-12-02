@@ -517,7 +517,18 @@
                 <button type="button" id="tab-lib-paste" style="color: var(--text-secondary);" class="pb-2.5 border-b-2 border-transparent whitespace-nowrap">Wklej tekst / Link</button>
             </div>
             <div class="p-4 sm:p-6 overflow-y-auto flex-1">
-                <div id="lib-books-view" class="space-y-3">
+                <div id="lib-books-view" class="space-y-4">
+                    <!-- Moje książki zapisane w chmurze (dostępne na komputerze, iPadzie i iPhonie) -->
+                    <div id="cloud-books-section" class="hidden space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <p style="color: var(--accent);" class="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5">
+                                <i data-lucide="cloud" class="w-3.5 h-3.5"></i>
+                                <span>Moje książki w chmurze (komputer / iPad / iPhone):</span>
+                            </p>
+                        </div>
+                        <div id="cloud-books-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                    </div>
+
                     <!-- Natychmiastowe lektury startowe (otwierają się w 0.1s bez czekania na sieć) -->
                     <div class="space-y-1.5">
                         <p style="color: var(--text-secondary);" class="text-[11px] font-bold uppercase tracking-wider">Błyskawiczne opowiadania startowe (1 kliknięcie):</p>
@@ -702,7 +713,9 @@
             saveVocabItem: null,
             deleteVocabItem: null,
             saveUserApiKey: null,
-            saveReadingProgress: null
+            saveReadingProgress: null,
+            saveCloudBook: null,
+            deleteCloudBook: null
         };
 
         async function initCloudSync() {
@@ -738,6 +751,7 @@
 
                 let unsubVocab = null;
                 let unsubProgress = null;
+                let unsubBooks = null;
 
                 onAuthStateChanged(auth, async (user) => {
                     window.cloudSync.user = user;
@@ -748,6 +762,7 @@
 
                     if (unsubVocab) { unsubVocab(); unsubVocab = null; }
                     if (unsubProgress) { unsubProgress(); unsubProgress = null; }
+                    if (unsubBooks) { unsubBooks(); unsubBooks = null; }
 
                     if (user && !user.isAnonymous) {
                         const userVocabCol = collection(db, 'artifacts', appId, 'users', user.uid, 'vocab');
@@ -769,6 +784,15 @@
                                 window.mergeCloudReadingProgress(progressMap);
                             }
                         }, (err) => console.warn('Firestore progress listener:', err));
+
+                        const userBooksCol = collection(db, 'artifacts', appId, 'users', user.uid, 'books');
+                        unsubBooks = onSnapshot(userBooksCol, (snap) => {
+                            const booksList = [];
+                            snap.forEach(d => booksList.push(d.data()));
+                            if (typeof window.mergeCloudBooks === 'function') {
+                                window.mergeCloudBooks(booksList);
+                            }
+                        }, (err) => console.warn('Firestore books listener:', err));
 
                         try {
                             const cfgDoc = await getDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'settings', 'config'));
@@ -809,6 +833,18 @@
                         ...data,
                         updatedAt: Date.now()
                     }, { merge: true });
+                };
+
+                window.cloudSync.saveCloudBook = async (bookData) => {
+                    const user = auth.currentUser;
+                    if (!user || user.isAnonymous) return;
+                    await setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'books', bookData.id), bookData, { merge: true });
+                };
+
+                window.cloudSync.deleteCloudBook = async (bookId) => {
+                    const user = auth.currentUser;
+                    if (!user || user.isAnonymous) return;
+                    await deleteDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'books', bookId));
                 };
             } catch (err) {
                 console.warn('Tryb lokalny:', err);
@@ -894,6 +930,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             fontFamily: localStorage.getItem('lexipage_font_family') || 'serif',
             vocabulary: JSON.parse(localStorage.getItem('lexipage_vocab') || '[]'),
             readingProgress: JSON.parse(localStorage.getItem('lexipage_progress') || '{}'),
+            cloudBooks: JSON.parse(localStorage.getItem('lexipage_cloud_books') || '[]'),
             vocabFilterBook: '__CURRENT__',
             currentAnalysis: null,
             selectedText: '',
@@ -1050,7 +1087,125 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             return pages.length ? pages : [normalized];
         }
 
-        function loadDocument(title, text, requestedPage = null) {
+        function persistBookInCloud(title, text, lang) {
+            const cleanTitle = (title || 'Dokument').trim();
+            const cleanText = (text || '').trim();
+            if (!cleanText || cleanText.length < 40) return;
+
+            const isStarter = INSTANT_STARTER_BOOKS.some(b => b.title === cleanTitle);
+            if (isStarter) return;
+
+            const id = getBookKey(cleanTitle);
+            // Limit Firestore 1MB na dokument (~420 tys. znaków bezpiecznie mieści się w limicie)
+            const truncatedText = cleanText.slice(0, 420000);
+            const bookEntry = {
+                id,
+                title: cleanTitle,
+                text: truncatedText,
+                lang: lang || state.learningLang,
+                updatedAt: Date.now()
+            };
+
+            state.cloudBooks = [bookEntry, ...state.cloudBooks.filter(b => b.id !== id)].slice(0, 20);
+            try {
+                localStorage.setItem('lexipage_cloud_books', JSON.stringify(state.cloudBooks));
+            } catch (e) {}
+            renderCloudBooksList();
+
+            if (window.cloudSync && window.cloudSync.saveCloudBook) {
+                window.cloudSync.saveCloudBook(bookEntry)
+                    .then(() => {
+                        if (window.cloudSync.user && !window.cloudSync.user.isAnonymous) {
+                            showToast(`Zapisano książkę „${cleanTitle}” w chmurze.`);
+                        }
+                    })
+                    .catch((err) => console.warn('Nie udało się zapisać książki w chmurze:', err));
+            }
+        }
+
+        window.mergeCloudBooks = (booksList) => {
+            if (!Array.isArray(booksList)) return;
+            const map = new Map();
+            state.cloudBooks.forEach(b => map.set(b.id, b));
+            booksList.forEach(b => {
+                if (b && b.id && b.text) {
+                    const existing = map.get(b.id);
+                    if (!existing || (b.updatedAt || 0) >= (existing.updatedAt || 0)) {
+                        map.set(b.id, b);
+                    }
+                }
+            });
+            state.cloudBooks = Array.from(map.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 20);
+            try {
+                localStorage.setItem('lexipage_cloud_books', JSON.stringify(state.cloudBooks));
+            } catch (e) {}
+            renderCloudBooksList();
+        };
+
+        function renderCloudBooksList() {
+            const section = $('cloud-books-section');
+            const container = $('cloud-books-list');
+            if (!section || !container) return;
+
+            if (!state.cloudBooks || state.cloudBooks.length === 0) {
+                section.classList.add('hidden');
+                return;
+            }
+
+            section.classList.remove('hidden');
+            container.innerHTML = '';
+
+            state.cloudBooks.forEach((book) => {
+                const prog = state.readingProgress[book.id];
+                const langLabel = (LANG_CONFIG[book.lang] || LANG_CONFIG.no).name;
+                const pageInfo = prog && prog.currentPage ? ` • Strona ${prog.currentPage}/${prog.totalPages || '?'}` : '';
+
+                const card = document.createElement('div');
+                card.style.backgroundColor = 'var(--bg-elevated)';
+                card.style.borderColor = 'var(--accent)';
+                card.className = 'p-3 rounded-2xl border flex items-center justify-between gap-2';
+                card.innerHTML = `
+                    <button type="button" class="open-cloud-book-btn flex-1 min-w-0 text-left space-y-0.5">
+                        <p class="text-xs font-bold truncate">${book.title}</p>
+                        <p style="color: var(--text-secondary);" class="text-[11px] truncate">${langLabel}${pageInfo}</p>
+                    </button>
+                    <button type="button" class="del-cloud-book-btn p-2 rounded-xl text-red-400 shrink-0" title="Usuń z chmury">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                `;
+
+                card.querySelector('.open-cloud-book-btn').addEventListener('click', () => {
+                    if (book.lang && LANG_CONFIG[book.lang]) {
+                        state.learningLang = book.lang;
+                        $('learning-lang-select').value = book.lang;
+                        const ln = LANG_CONFIG[book.lang].name;
+                        $('tutor-lang-subtitle').textContent = `${ln} → Polski`;
+                        $('trainer-lang-subtitle').textContent = `Potoczne zwroty, rozmowy, gramatyka • ${ln}`;
+                    }
+                    $('library-modal').classList.add('hidden');
+                    loadDocument(book.title, book.text, null, false);
+                    showToast(`Otwarto z chmury: ${book.title}`);
+                });
+
+                card.querySelector('.del-cloud-book-btn').addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    state.cloudBooks = state.cloudBooks.filter(b => b.id !== book.id);
+                    try {
+                        localStorage.setItem('lexipage_cloud_books', JSON.stringify(state.cloudBooks));
+                    } catch (err) {}
+                    if (window.cloudSync && window.cloudSync.deleteCloudBook) {
+                        window.cloudSync.deleteCloudBook(book.id).catch(() => {});
+                    }
+                    renderCloudBooksList();
+                });
+
+                container.appendChild(card);
+            });
+
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function loadDocument(title, text, requestedPage = null, syncToCloud = true) {
             state.docTitle = title || 'Dokument';
             state.fullText = text || '';
             state.pages = splitTextIntoPages(state.fullText);
@@ -1061,6 +1216,9 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             clearRangeSelection();
             renderCurrentPage();
             saveCurrentReadingProgress();
+            if (syncToCloud) {
+                persistBookInCloud(state.docTitle, state.fullText, state.learningLang);
+            }
             if (state.currentPage > 1) {
                 showToast(`Wznowiono na stronie ${state.currentPage} z ${state.pages.length}`);
             }
@@ -1572,55 +1730,81 @@ Zwróć wyłącznie poprawny JSON o strukturze:
             const container = $('instant-books-list');
             if (!container) return;
             container.innerHTML = '';
-            INSTANT_STARTER_BOOKS.forEach((bk) => {
+            INSTANT_STARTER_BOOKS.forEach((book) => {
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.style.backgroundColor = 'var(--bg-elevated)';
                 btn.style.borderColor = 'var(--border-color)';
                 btn.className = 'p-3 rounded-2xl border text-left hover:border-amber-500/60 transition space-y-0.5';
                 btn.innerHTML = `
-                    <p class="text-xs font-bold truncate">${bk.title}</p>
-                    <p style="color: var(--text-secondary);" class="text-[11px] truncate">${bk.author}</p>
+                    <p class="text-xs font-bold truncate">${book.title}</p>
+                    <p style="color: var(--text-secondary);" class="text-[11px] truncate">${book.author}</p>
                 `;
                 btn.addEventListener('click', () => {
-                    state.learningLang = bk.lang;
-                    localStorage.setItem('lexipage_lang', bk.lang);
-                    $('learning-lang-select').value = bk.lang;
-                    const ln = (LANG_CONFIG[bk.lang] || LANG_CONFIG.no).name;
+                    state.learningLang = book.lang;
+                    $('learning-lang-select').value = book.lang;
+                    const ln = (LANG_CONFIG[book.lang] || LANG_CONFIG.no).name;
                     $('tutor-lang-subtitle').textContent = `${ln} → Polski`;
+                    $('trainer-lang-subtitle').textContent = `Potoczne zwroty, rozmowy, gramatyka • ${ln}`;
                     $('library-modal').classList.add('hidden');
-                    loadDocument(bk.title, bk.text);
+                    loadDocument(book.title, book.text);
+                    showToast(`Otwarto: ${book.title}`);
                 });
                 container.appendChild(btn);
             });
         }
 
-        async function fetchFastBookText(bookId, fallbackTxtUrl) {
-            const directCacheUrl = `https://www.gutenberg.org/cache/epub/${bookId}/pg${bookId}.txt`;
-            const candidates = [
-                `https://corsproxy.io/?${encodeURIComponent(directCacheUrl)}`,
-                fallbackTxtUrl ? `https://corsproxy.io/?${encodeURIComponent(fallbackTxtUrl)}` : null,
-                `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(directCacheUrl)}`,
-                fallbackTxtUrl ? `https://api.allorigins.win/raw?url=${encodeURIComponent(fallbackTxtUrl)}` : null
-            ].filter(Boolean);
+        async function fetchFastBookText(bookId, formats = {}) {
+            const directCacheTxt = `https://www.gutenberg.org/cache/epub/${bookId}/pg${bookId}.txt`;
+            const directFilesTxt = `https://www.gutenberg.org/files/${bookId}/${bookId}-0.txt`;
+            const directFilesAscii = `https://www.gutenberg.org/files/${bookId}/${bookId}.txt`;
+            const formatTxt = formats['text/plain; charset=utf-8'] || formats['text/plain'] || formats['text/plain; charset=us-ascii'];
+            const formatHtml = formats['text/html; charset=utf-8'] || formats['text/html'];
 
-            for (const proxyUrl of candidates) {
+            const urlsToTry = [formatTxt, directCacheTxt, directFilesTxt, directFilesAscii, formatHtml].filter(Boolean);
+            const requests = [];
+
+            urlsToTry.forEach((targetUrl) => {
+                // Próbujemy zarówno wersję https jak i http (niektóre proxy szybciej obsługują http/https mirror)
+                const cleanHttps = targetUrl.replace(/^http:\/\//i, 'https://');
+                requests.push(`https://corsproxy.io/?${encodeURIComponent(cleanHttps)}`);
+                requests.push(`https://api.allorigins.win/raw?url=${encodeURIComponent(cleanHttps)}`);
+                requests.push(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(cleanHttps)}`);
+                requests.push(`https://thingproxy.freeboard.io/fetch/${cleanHttps}`);
+            });
+
+            const fetchSingle = async (proxyUrl) => {
                 const controller = new AbortController();
-                const timer = setTimeout(() => controller.abort(), 9000);
+                const timer = setTimeout(() => controller.abort(), 14000);
                 try {
                     const res = await fetch(proxyUrl, { signal: controller.signal });
                     clearTimeout(timer);
-                    if (res.ok) {
-                        const text = await res.text();
-                        if (text && text.length > 400 && !/<html/i.test(text.slice(0, 200))) {
-                            return text;
-                        }
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    let text = await res.text();
+                    if (!text || text.length < 400) throw new Error('Za krótka odpowiedź');
+                    if (/Access Denied|403 Forbidden|Just a moment\.\.\./i.test(text.slice(0, 600))) {
+                        throw new Error('Blokada proxy');
                     }
+                    if (/<html/i.test(text.slice(0, 500))) {
+                        const docHtml = new DOMParser().parseFromString(text, 'text/html');
+                        const paras = Array.from(docHtml.querySelectorAll('p'))
+                            .map(p => p.textContent.trim())
+                            .filter(t => t.length > 20);
+                        if (paras.length < 4) throw new Error('Brak treści książki w HTML');
+                        text = paras.join('\n\n');
+                    }
+                    return text;
                 } catch (e) {
                     clearTimeout(timer);
+                    throw e;
                 }
+            };
+
+            try {
+                return await Promise.any(requests.map(u => fetchSingle(u)));
+            } catch (aggErr) {
+                throw new Error('Serwer Project Gutenberg zablokował pobranie tego pliku. Wgraj własny plik PDF/EPUB lub wybierz inne wydanie.');
             }
-            throw new Error('Serwer książki nie odpowiedział na czas — spróbuj innego wydania lub opowiadania powyżej.');
         }
 
         async function searchGutendexBooks() {
@@ -1643,7 +1827,6 @@ Zwróć wyłącznie poprawny JSON o strukturze:
 
                 books.forEach((b) => {
                     const author = b.authors?.[0]?.name || 'Autor nieznany';
-                    const txtUrl = b.formats['text/plain; charset=utf-8'] || b.formats['text/plain'] || b.formats['text/plain; charset=us-ascii'];
                     const row = document.createElement('div');
                     row.style.backgroundColor = 'var(--bg-elevated)';
                     row.style.borderColor = 'var(--border-color)';
@@ -1660,11 +1843,15 @@ Zwróć wyłącznie poprawny JSON o strukturze:
                         $('reader-loading-text').textContent = `Pobieram „${b.title}”...`;
                         $('reader-loading').classList.remove('hidden');
                         try {
-                            const rawBook = await fetchFastBookText(b.id, txtUrl);
-                            const cleaned = rawBook.replace(/^[\s\S]*?\*\*\* START OF[\s\S]*?\*\*\*/i, '').trim();
+                            const rawBook = await fetchFastBookText(b.id, b.formats || {});
+                            const cleaned = rawBook
+                                .replace(/^[\s\S]*?\*\*\* START OF[\s\S]*?\*\*\*/i, '')
+                                .replace(/\*\*\* END OF[\s\S]*$/i, '')
+                                .trim();
                             state.learningLang = lang;
                             $('learning-lang-select').value = lang;
-                            loadDocument(b.title, cleaned.slice(0, 220000));
+                            loadDocument(b.title, cleaned.slice(0, 260000));
+                            showToast(`Otwarto: ${b.title}`);
                         } catch (e) {
                             showToast(e.message);
                         } finally {
@@ -1765,6 +1952,7 @@ Zwróć wyłącznie poprawny JSON o strukturze:
             updateTranslationToggleButtons();
             updateMuteUI();
             updateVocabBadge();
+            renderCloudBooksList();
             renderInstantBooksList();
 
             $('learning-lang-select').value = state.learningLang;
