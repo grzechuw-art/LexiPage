@@ -546,13 +546,16 @@
                         <div id="cloud-books-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
                     </div>
 
-                    <div class="space-y-1.5">
-                        <p style="color: var(--text-secondary);" class="text-[11px] font-bold uppercase tracking-wider">Szukaj w Google Books (darmowe książki i fragmenty):</p>
-                        <div class="flex gap-2">
-                            <input type="text" id="gbooks-search-input" placeholder="Np. Fram over Polhavet, Ibsen, Hamsun, Sherlock..." style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="flex-1 px-3.5 py-2 rounded-xl border text-xs focus:outline-none">
-                            <button type="button" id="gbooks-search-btn" style="background-color: var(--accent); color: #fff;" class="px-4 py-2 rounded-xl text-xs font-bold shrink-0">Szukaj</button>
+                    <div id="my-gbooks-shelf-section" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="p-3.5 rounded-2xl border space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="text-xs font-bold flex items-center gap-1.5">
+                                <i data-lucide="book-marked" class="w-4 h-4" style="color: var(--accent);"></i>
+                                <span>Twoje książki z konta Google Books</span>
+                            </p>
+                            <button type="button" id="refresh-my-gbooks-btn" style="background-color: var(--accent); color: #fff;" class="px-2.5 py-1 rounded-lg text-[11px] font-bold">Połącz / Odśwież</button>
                         </div>
-                        <div id="gbooks-results-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1"></div>
+                        <p id="my-gbooks-status" style="color: var(--text-secondary);" class="text-[11px]">Kliknij „Połącz / Odśwież”, aby wczytać książki zapisane na Twoim koncie Google Books.</p>
+                        <div id="my-gbooks-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
                     </div>
 
                     <div class="space-y-1.5">
@@ -713,7 +716,9 @@
         window.cloudSync = {
             ready: false,
             user: null,
+            googleAccessToken: sessionStorage.getItem('lexipage_google_oauth_token') || '',
             signInGoogle: null,
+            connectGoogleBooks: null,
             signOutUser: null,
             saveVocabItem: null,
             deleteVocabItem: null,
@@ -731,6 +736,7 @@
                 const auth = getAuth(app);
                 const db = getFirestore(app);
                 const googleProvider = new GoogleAuthProvider();
+                googleProvider.addScope('https://www.googleapis.com/auth/books');
                 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
                 let authInProgress = false;
@@ -739,7 +745,15 @@
                     if (authInProgress) return;
                     authInProgress = true;
                     try {
-                        await signInWithPopup(auth, googleProvider);
+                        const result = await signInWithPopup(auth, googleProvider);
+                        const credential = GoogleAuthProvider.credentialFromResult(result);
+                        if (credential?.accessToken) {
+                            window.cloudSync.googleAccessToken = credential.accessToken;
+                            sessionStorage.setItem('lexipage_google_oauth_token', credential.accessToken);
+                        }
+                        if (typeof window.fetchMyGoogleBooksLibrary === 'function') {
+                            window.fetchMyGoogleBooksLibrary();
+                        }
                     } catch (popupErr) {
                         if (popupErr?.code === 'auth/popup-blocked') {
                             await signInWithRedirect(auth, googleProvider);
@@ -751,7 +765,13 @@
                     }
                 };
 
+                window.cloudSync.connectGoogleBooks = async () => {
+                    await window.cloudSync.signInGoogle();
+                };
+
                 window.cloudSync.signOutUser = async () => {
+                    window.cloudSync.googleAccessToken = '';
+                    sessionStorage.removeItem('lexipage_google_oauth_token');
                     await signOut(auth);
                 };
 
@@ -2918,10 +2938,24 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             const openLibraryModal = () => {
                 renderCloudBooksList();
                 $('library-modal').classList.remove('hidden');
+                if (window.cloudSync?.googleAccessToken) {
+                    window.fetchMyGoogleBooksLibrary();
+                }
             };
 
             $('open-library-btn')?.addEventListener('click', openLibraryModal);
             $('close-library-modal')?.addEventListener('click', () => $('library-modal').classList.add('hidden'));
+            $('refresh-my-gbooks-btn')?.addEventListener('click', async () => {
+                if (!window.cloudSync?.googleAccessToken && window.cloudSync?.connectGoogleBooks) {
+                    try {
+                        await window.cloudSync.connectGoogleBooks();
+                    } catch (err) {
+                        showToast(`Błąd połączenia z Google Books: ${err.message}`);
+                    }
+                } else {
+                    window.fetchMyGoogleBooksLibrary();
+                }
+            });
             $('sync-books-now-btn')?.addEventListener('click', async () => {
                 if (!window.cloudSync || !window.cloudSync.user || window.cloudSync.user.isAnonymous) {
                     showToast('Kliknij najpierw przycisk Google u góry, aby się zalogować.');
@@ -2944,6 +2978,138 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             };
             $('tab-lib-books')?.addEventListener('click', () => switchLibraryTab('books'));
             $('tab-lib-paste')?.addEventListener('click', () => switchLibraryTab('paste'));
+
+            async function openGoogleVolumeInReader(vol) {
+                const info = vol.volumeInfo || {};
+                const access = vol.accessInfo || {};
+                const title = info.title || 'Książka';
+                $('library-modal').classList.add('hidden');
+                $('reader-loading-text').textContent = `Pobieram treść „${title}” z Google Books...`;
+                $('reader-loading').classList.remove('hidden');
+                try {
+                    const headers = window.cloudSync?.googleAccessToken
+                        ? { Authorization: `Bearer ${window.cloudSync.googleAccessToken}` }
+                        : {};
+                    const detailRes = await fetch(`https://www.googleapis.com/books/v1/volumes/${encodeURIComponent(vol.id)}`, { headers });
+                    const detail = await detailRes.json();
+                    const dInfo = detail.volumeInfo || info;
+                    const rawDesc = (dInfo.description || vol.searchInfo?.textSnippet || '').replace(/<[^>]+>/g, '\n\n').trim();
+                    const epubLink = detail.accessInfo?.epub?.downloadLink || detail.accessInfo?.epub?.acsTokenLink;
+                    const pdfLink = detail.accessInfo?.pdf?.downloadLink;
+
+                    let loadedFull = false;
+                    if (epubLink && detail.accessInfo?.epub?.isAvailable !== false) {
+                        try {
+                            const epubRes = await fetch(epubLink, { headers });
+                            if (epubRes.ok) {
+                                const blob = await epubRes.blob();
+                                if (blob.size > 2000) {
+                                    await handleFileUpload(new File([blob], `${title}.epub`, { type: 'application/epub+zip' }));
+                                    loadedFull = true;
+                                }
+                            }
+                        } catch (e) {}
+                    }
+                    if (!loadedFull && pdfLink) {
+                        try {
+                            const pdfRes = await fetch(pdfLink, { headers });
+                            if (pdfRes.ok) {
+                                const blob = await pdfRes.blob();
+                                if (blob.size > 2000) {
+                                    await handleFileUpload(new File([blob], `${title}.pdf`, { type: 'application/pdf' }));
+                                    loadedFull = true;
+                                }
+                            }
+                        } catch (e) {}
+                    }
+                    if (!loadedFull) {
+                        if (!rawDesc || rawDesc.length < 30) {
+                            throw new Error('To wydanie ma blokadę DRM Google — kliknij „Podgląd” obok tytułu, aby otworzyć je w Google Books, lub wgraj plik z nb.no.');
+                        }
+                        loadDocument(title, rawDesc);
+                        showToast(`Wczytano z Google Books: ${title}`);
+                    }
+                } catch (err) {
+                    showToast(err.message);
+                } finally {
+                    $('reader-loading').classList.add('hidden');
+                }
+            }
+
+            window.fetchMyGoogleBooksLibrary = async () => {
+                const statusEl = $('my-gbooks-status');
+                const listEl = $('my-gbooks-list');
+                const token = window.cloudSync?.googleAccessToken;
+                if (!statusEl || !listEl) return;
+
+                if (!token) {
+                    statusEl.textContent = 'Kliknij „Połącz / Odśwież” (lub przycisk Google u góry), aby pobrać Twoje półki z konta Google Books.';
+                    listEl.innerHTML = '';
+                    return;
+                }
+
+                statusEl.textContent = 'Pobieram Twoje półki z Google Books...';
+                listEl.innerHTML = '';
+
+                try {
+                    const headers = { Authorization: `Bearer ${token}` };
+                    const shelvesRes = await fetch('https://www.googleapis.com/books/v1/mylibrary/bookshelves', { headers });
+                    if (shelvesRes.status === 401 || shelvesRes.status === 403) {
+                        window.cloudSync.googleAccessToken = '';
+                        sessionStorage.removeItem('lexipage_google_oauth_token');
+                        statusEl.textContent = 'Sesja Google Books wygasła lub brak zgody na odczyt półek — kliknij „Połącz / Odśwież”.';
+                        return;
+                    }
+                    const shelvesData = await shelvesRes.json();
+                    const shelves = shelvesData.items || [];
+                    const collected = new Map();
+
+                    for (const shelf of shelves) {
+                        if ((shelf.volumeCount || 0) === 0) continue;
+                        const volRes = await fetch(`https://www.googleapis.com/books/v1/mylibrary/bookshelves/${encodeURIComponent(shelf.id)}/volumes?maxResults=40`, { headers });
+                        if (volRes.ok) {
+                            const volData = await volRes.json();
+                            (volData.items || []).forEach(v => {
+                                if (!collected.has(v.id)) {
+                                    collected.set(v.id, { ...v, _shelfTitle: shelf.title || 'Moje książki' });
+                                }
+                            });
+                        }
+                    }
+
+                    const books = Array.from(collected.values());
+                    if (books.length === 0) {
+                        statusEl.textContent = 'Połączono z kontem Google Books, ale na półkach nie znaleziono jeszcze książek.';
+                        return;
+                    }
+
+                    statusEl.textContent = `Znaleziono ${books.length} książek na Twoim koncie Google Books:`;
+                    books.forEach((vol) => {
+                        const info = vol.volumeInfo || {};
+                        const access = vol.accessInfo || {};
+                        const title = info.title || 'Książka';
+                        const authors = Array.isArray(info.authors) ? info.authors.join(', ') : vol._shelfTitle;
+                        const card = document.createElement('div');
+                        card.style.backgroundColor = 'var(--bg-surface)';
+                        card.style.borderColor = 'var(--border-color)';
+                        card.className = 'p-3 rounded-2xl border flex flex-col justify-between gap-2 text-left';
+                        card.innerHTML = `
+                            <div class="space-y-0.5 min-w-0">
+                                <p class="text-xs font-bold truncate">${title}</p>
+                                <p style="color: var(--text-secondary);" class="text-[11px] truncate">${authors}</p>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" class="open-my-gb-btn flex-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-white" style="background-color: var(--accent);">Otwórz</button>
+                                ${access.webReaderLink ? `<a href="${access.webReaderLink}" target="_blank" rel="noopener" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold">Podgląd</a>` : ''}
+                            </div>
+                        `;
+                        card.querySelector('.open-my-gb-btn').addEventListener('click', () => openGoogleVolumeInReader(vol));
+                        listEl.appendChild(card);
+                    });
+                } catch (err) {
+                    statusEl.textContent = `Nie udało się pobrać półek Google Books: ${err.message}`;
+                }
+            };
 
             async function searchGoogleBooks(queryText) {
                 const q = (queryText || $('gbooks-search-input').value || '').trim();
@@ -2969,7 +3135,6 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                         const access = vol.accessInfo || {};
                         const title = info.title || 'Książka';
                         const authors = Array.isArray(info.authors) ? info.authors.join(', ') : 'Autor nieznany';
-                        const hasTextSnippet = Boolean(vol.searchInfo?.textSnippet || info.description);
                         const card = document.createElement('div');
                         card.style.backgroundColor = 'var(--bg-elevated)';
                         card.style.borderColor = 'var(--border-color)';
@@ -2984,56 +3149,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                                 ${access.webReaderLink ? `<a href="${access.webReaderLink}" target="_blank" rel="noopener" style="background-color: var(--bg-surface); border-color: var(--border-color);" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold">Podgląd</a>` : ''}
                             </div>
                         `;
-                        card.querySelector('.open-gbook-reader-btn').addEventListener('click', async () => {
-                            $('library-modal').classList.add('hidden');
-                            $('reader-loading-text').textContent = `Pobieram treść „${title}” z Google Books...`;
-                            $('reader-loading').classList.remove('hidden');
-                            try {
-                                const detailRes = await fetch(`https://www.googleapis.com/books/v1/volumes/${encodeURIComponent(vol.id)}`);
-                                const detail = await detailRes.json();
-                                const dInfo = detail.volumeInfo || info;
-                                const rawDesc = (dInfo.description || vol.searchInfo?.textSnippet || '').replace(/<[^>]+>/g, '\n\n').trim();
-                                const epubLink = detail.accessInfo?.epub?.downloadLink || detail.accessInfo?.epub?.acsTokenLink;
-                                const pdfLink = detail.accessInfo?.pdf?.downloadLink;
-
-                                let loadedFull = false;
-                                if (epubLink && !detail.accessInfo?.epub?.isAvailable === false) {
-                                    try {
-                                        const epubRes = await fetch(epubLink);
-                                        if (epubRes.ok) {
-                                            const blob = await epubRes.blob();
-                                            if (blob.size > 2000) {
-                                                await handleFileUpload(new File([blob], `${title}.epub`, { type: 'application/epub+zip' }));
-                                                loadedFull = true;
-                                            }
-                                        }
-                                    } catch (e) {}
-                                }
-                                if (!loadedFull && pdfLink) {
-                                    try {
-                                        const pdfRes = await fetch(pdfLink);
-                                        if (pdfRes.ok) {
-                                            const blob = await pdfRes.blob();
-                                            if (blob.size > 2000) {
-                                                await handleFileUpload(new File([blob], `${title}.pdf`, { type: 'application/pdf' }));
-                                                loadedFull = true;
-                                            }
-                                        }
-                                    } catch (e) {}
-                                }
-                                if (!loadedFull) {
-                                    if (!rawDesc || rawDesc.length < 30) {
-                                        throw new Error('Google Books udostępnia dla tego wydania tylko podgląd w przeglądarce (kliknij „Podgląd” lub wgraj plik z nb.no).');
-                                    }
-                                    loadDocument(title, rawDesc);
-                                    showToast(`Wczytano opis/fragment z Google Books: ${title}`);
-                                }
-                            } catch (err) {
-                                showToast(err.message);
-                            } finally {
-                                $('reader-loading').classList.add('hidden');
-                            }
-                        });
+                        card.querySelector('.open-gbook-reader-btn').addEventListener('click', () => openGoogleVolumeInReader(vol));
                         listEl.appendChild(card);
                     });
                 } catch (err) {
