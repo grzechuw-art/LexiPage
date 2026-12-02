@@ -424,7 +424,7 @@
                     </div>
 
                     <div class="space-y-1.5">
-                        <span style="color: var(--text-secondary);" class="text-[10px] font-bold uppercase tracking-wider block">Przykłady użycia</span>
+                        <span style="color: var(--text-secondary);" class="text-[10px] font-bold uppercase tracking-wider">Przykłady użycia</span>
                         <div id="ai-examples-list" class="space-y-1.5"></div>
                     </div>
                 </div>
@@ -432,7 +432,19 @@
         </aside>
     </main>
 
-    <!-- MODAL SPISU TREŚCI / ROZDZIAŁÓW -->
+    <!-- PASEK AKCJI DLA ZAZNACZONEGO FRAGMENTU TEKSTU -->
+    <div id="selection-action-bar" class="hidden fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-50 px-3 py-2 rounded-2xl bg-neutral-900/95 text-white border border-amber-500/40 shadow-2xl flex items-center gap-2 animate-fade-up">
+        <button type="button" id="translate-selection-btn" style="background-color: var(--accent);" class="px-3 py-1.5 rounded-xl text-xs font-bold text-white flex items-center gap-1">
+            <i data-lucide="languages" class="w-3.5 h-3.5"></i>
+            <span>Tłumacz fragment</span>
+        </button>
+        <button type="button" id="speak-selection-btn" class="p-2 rounded-xl bg-white/10" title="Czytaj fragment">
+            <i data-lucide="volume-2" class="w-4 h-4 text-amber-400"></i>
+        </button>
+        <button type="button" id="clear-selection-btn" class="px-2.5 py-1.5 rounded-xl bg-white/10 text-xs font-bold">✕</button>
+    </div>
+
+    <!-- MODAL SPISU ROZDZIAŁÓW -->
     <div id="chapters-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
         <div style="background-color: var(--bg-surface); border-color: var(--border-color);" class="w-full max-w-lg rounded-3xl border shadow-2xl overflow-hidden flex flex-col max-h-[82vh] animate-fade-up">
             <div style="border-color: var(--border-color);" class="px-4 sm:px-6 py-3.5 border-b flex items-center justify-between">
@@ -442,119 +454,105 @@
                 </div>
                 <button type="button" id="close-chapters-modal" style="background-color: var(--bg-elevated);" class="touch-target rounded-xl text-xs font-bold">✕</button>
             </div>
-            <div id="chapters-list-container" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-1.5"></div>
+            <div id="chapters-list-container" class="p-4 sm:p-5 space-y-2 overflow-y-auto flex-1"></div>
         </div>
-    </div>
-
-    <!-- PŁYWAJĄCY PASEK AKCJI PO ZAZNACZENIU FRAGMENTU TEKSTU -->
-    <div id="selection-action-bar" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 p-2 rounded-2xl bg-neutral-900/95 backdrop-blur-md text-white border border-amber-500/50 shadow-2xl animate-fade-up max-w-[94vw]">
-        <button type="button" id="translate-selection-btn" style="background-color: var(--accent);" class="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap">
-            <i data-lucide="languages" class="w-4 h-4"></i>
-            <span>Przetłumacz zaznaczenie</span>
-        </button>
-        <button type="button" id="speak-selection-btn" class="px-3 py-2 rounded-xl bg-white/10 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap">
-            <i data-lucide="volume-2" class="w-4 h-4"></i>
-            <span>Czytaj</span>
-        </button>
-        <button type="button" id="clear-selection-btn" class="px-2.5 py-2 rounded-xl bg-white/10 text-xs font-bold shrink-0">✕</button>
     </div>
 
     <!-- MODAL SŁOWNICZKA I FISZEK -->
     <div id="vocab-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
         <div style="background-color: var(--bg-surface); border-color: var(--border-color);" class="w-full max-w-2xl rounded-3xl border shadow-2xl overflow-hidden flex flex-col max-h-[86vh] animate-fade-up">
-            <div style="border-color: var(--border-color);" class="px-4 sm:px-6 py-3.5 border-b flex items-center justify-between">
+            <div style="border-color: var(--border-color);" class="px-4 sm:px-6 py-3.5 border-b flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
                     <i data-lucide="bookmark" class="w-5 h-5" style="color: var(--accent);"></i>
                     <h2 class="text-base font-bold">Słowniczek i Fiszki</h2>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button type="button" id="export-vocab-btn" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="px-3 py-1.5 rounded-xl border text-xs font-bold">CSV</button>
+                    <button type="button" id="export-vocab-btn" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="px-3 py-1.5 rounded-xl border text-xs font-bold">Eksport CSV</button>
                     <button type="button" id="close-vocab-modal" style="background-color: var(--bg-elevated);" class="touch-target rounded-xl text-xs font-bold">✕</button>
                 </div>
             </div>
-            <div style="border-color: var(--border-color); background-color: var(--bg-elevated);" class="px-4 sm:px-6 py-2.5 border-b flex flex-wrap items-center justify-between gap-2">
-                <span style="color: var(--text-secondary);" class="text-xs font-semibold">Książka:</span>
-                <select id="vocab-book-filter" style="background-color: var(--bg-surface); border-color: var(--border-color);" class="flex-1 min-w-[180px] max-w-md px-3 py-1.5 rounded-xl border text-xs font-bold focus:outline-none">
-                    <option value="__CURRENT__">Aktualna książka</option>
-                    <option value="__ALL__">Wszystkie książki</option>
-                </select>
+
+            <div style="border-color: var(--border-color);" class="px-4 sm:px-6 py-2.5 border-b flex flex-wrap items-center justify-between gap-2">
+                <div class="flex gap-4 text-xs font-bold">
+                    <button type="button" id="tab-vocab-list" style="border-color: var(--accent); color: var(--accent);" class="pb-1 border-b-2">Lista słówek</button>
+                    <button type="button" id="tab-flashcards" style="color: var(--text-secondary);" class="pb-1 border-b-2 border-transparent">Fiszki</button>
+                </div>
+                <select id="vocab-book-filter" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="px-2.5 py-1.5 rounded-xl border text-xs font-semibold max-w-[220px] truncate"></select>
             </div>
-            <div style="border-color: var(--border-color);" class="px-4 sm:px-6 pt-3 border-b flex gap-4 text-xs font-bold">
-                <button type="button" id="tab-vocab-list" style="border-color: var(--accent); color: var(--accent);" class="pb-2.5 border-b-2">Lista słówek</button>
-                <button type="button" id="tab-flashcards" style="color: var(--text-secondary);" class="pb-2.5 border-b-2 border-transparent">Tryb Fiszek</button>
-            </div>
+
             <div class="p-4 sm:p-6 overflow-y-auto flex-1">
                 <div id="vocab-list-view" class="space-y-2.5">
-                    <div id="vocab-items-container" class="space-y-2.5"></div>
+                    <div id="vocab-items-container" class="space-y-2"></div>
                 </div>
+
                 <div id="flashcards-view" class="hidden space-y-4">
-                    <div id="flashcard-card" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="p-6 sm:p-8 rounded-3xl border text-center cursor-pointer min-h-[210px] flex flex-col items-center justify-center gap-3">
+                    <div id="flashcard-card" style="background-color: var(--bg-elevated); border-color: var(--accent);" class="p-6 rounded-3xl border min-h-[210px] flex flex-col items-center justify-center text-center cursor-pointer space-y-3">
                         <span id="fc-lang-badge" style="background-color: var(--accent-soft); color: var(--accent);" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold">Norweski</span>
-                        <h3 id="fc-front" class="text-2xl font-bold"></h3>
+                        <h3 id="fc-front" class="text-xl font-extrabold"></h3>
                         <p id="fc-context" style="color: var(--text-secondary);" class="text-xs italic max-w-md"></p>
-                        <p id="fc-hint" style="color: var(--text-secondary);" class="text-[11px] pt-2">Dotknij kartę, aby odkryć tłumaczenie</p>
+                        <p id="fc-hint" style="color: var(--text-secondary);" class="text-[11px] pt-2">Dotknij karty, aby odsłonić tłumaczenie</p>
                         <div id="fc-back" class="hidden pt-3 border-t border-white/10 w-full space-y-1">
-                            <p id="fc-translation" style="color: var(--accent);" class="text-xl font-bold"></p>
+                            <p id="fc-translation" style="color: var(--accent);" class="text-lg font-bold"></p>
                             <p id="fc-note" style="color: var(--text-secondary);" class="text-xs"></p>
                         </div>
                     </div>
                     <div class="flex items-center justify-between gap-2">
-                        <button type="button" id="fc-prev-btn" style="background-color: var(--bg-elevated);" class="touch-target px-4 rounded-xl text-xs font-bold">‹ Poprzednia</button>
+                        <button type="button" id="fc-prev-btn" style="background-color: var(--bg-elevated);" class="px-4 py-2 rounded-xl text-xs font-bold">‹ Poprzednia</button>
                         <div class="flex items-center gap-3">
-                            <span id="fc-counter" class="text-xs font-bold">0 / 0</span>
-                            <button type="button" id="fc-speak-btn" style="background-color: var(--bg-elevated);" class="touch-target rounded-xl">
-                                <i data-lucide="volume-2" class="w-4 h-4" style="color: var(--accent);"></i>
-                            </button>
+                            <button type="button" id="fc-speak-btn" style="background-color: var(--accent-soft); color: var(--accent);" class="p-2.5 rounded-xl"><i data-lucide="volume-2" class="w-4 h-4"></i></button>
+                            <span id="fc-counter" class="text-xs font-bold">1 / 1</span>
                         </div>
-                        <button type="button" id="fc-next-btn" style="background-color: var(--bg-elevated);" class="touch-target px-4 rounded-xl text-xs font-bold">Następna ›</button>
+                        <button type="button" id="fc-next-btn" style="background-color: var(--bg-elevated);" class="px-4 py-2 rounded-xl text-xs font-bold">Następna ›</button>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- MODAL BIBLIOTEKI (MOJE KSIĄŻKI W CHMURZE + WGRYWANIE PLIKÓW + WKLEJANIE + GENERATOR AI) -->
+    <!-- MODAL BIBLIOTEKI (MOJE KSIĄŻKI, GOOGLE BOOKS, WGRYWANIE PLIKÓW, WKLEJANIE TEKSTU) -->
     <div id="library-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-        <div style="background-color: var(--bg-surface); border-color: var(--border-color);" class="w-full max-w-2xl rounded-3xl border shadow-2xl overflow-hidden flex flex-col max-h-[86vh] animate-fade-up">
+        <div style="background-color: var(--bg-surface); border-color: var(--border-color);" class="w-full max-w-2xl rounded-3xl border shadow-2xl overflow-hidden flex flex-col max-h-[88vh] animate-fade-up">
             <div style="border-color: var(--border-color);" class="px-4 sm:px-6 py-3.5 border-b flex items-center justify-between">
                 <div class="flex items-center gap-2">
                     <i data-lucide="library" class="w-5 h-5" style="color: var(--accent);"></i>
-                    <h2 class="text-base font-bold">Moje Książki i Pliki</h2>
+                    <h2 class="text-base font-bold">Moje Książki i Biblioteka</h2>
                 </div>
                 <button type="button" id="close-library-modal" style="background-color: var(--bg-elevated);" class="touch-target rounded-xl text-xs font-bold">✕</button>
             </div>
-            <div style="border-color: var(--border-color);" class="px-4 sm:px-6 pt-3 border-b flex gap-4 text-xs font-bold overflow-x-auto">
-                <button type="button" id="tab-lib-books" style="border-color: var(--accent); color: var(--accent);" class="pb-2.5 border-b-2 whitespace-nowrap">Półka i Wgrywanie</button>
-                <button type="button" id="tab-lib-paste" style="color: var(--text-secondary);" class="pb-2.5 border-b-2 border-transparent whitespace-nowrap">Wklej własny tekst</button>
+
+            <div style="border-color: var(--border-color);" class="px-4 sm:px-6 pt-3 border-b flex gap-4 text-xs font-bold">
+                <button type="button" id="tab-lib-books" style="border-color: var(--accent); color: var(--accent);" class="pb-2.5 border-b-2">Książki i Pliki</button>
+                <button type="button" id="tab-lib-paste" style="color: var(--text-secondary);" class="pb-2.5 border-b-2 border-transparent">Wklej własny tekst</button>
             </div>
-            <div class="p-4 sm:p-6 overflow-y-auto flex-1">
+
+            <div class="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4">
                 <div id="lib-books-view" class="space-y-4">
-                    <div style="background-color: var(--bg-elevated); border-color: var(--accent);" class="p-4 rounded-2xl border border-dashed flex flex-col sm:flex-row items-center justify-between gap-3">
-                        <div class="space-y-0.5 text-center sm:text-left">
-                            <p class="text-xs font-bold">Wgraj książkę lub zdjęcie strony z urządzenia</p>
-                            <p style="color: var(--text-secondary);" class="text-[11px]">Obsługuje <strong>PDF</strong> (również zeskanowane z OCR), <strong>EPUB</strong>, <strong>TXT</strong> oraz <strong>JPG/PNG</strong>. Zapisuje się na komputerze, iPadzie i iPhonie.</p>
+                    <div style="background-color: var(--bg-elevated); border-color: var(--accent);" class="p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div class="space-y-0.5">
+                            <p class="text-xs font-bold">Wgraj książkę PDF (również skan OCR), EPUB, TXT lub zdjęcie</p>
+                            <p style="color: var(--text-secondary);" class="text-[11px]">Książka zapisze się w chmurze i będzie dostępna na PC, iPadzie i iPhonie.</p>
                         </div>
-                        <label for="file-upload-input" style="background-color: var(--accent); color: #fff;" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer shrink-0 shadow-sm">
-                            <i data-lucide="file-up" class="w-4 h-4"></i>
-                            <span>Wybierz plik</span>
+                        <label for="file-upload-input" style="background-color: var(--accent); color: #fff;" class="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer text-center shrink-0">
+                            Wybierz plik
                         </label>
                     </div>
 
                     <div id="cloud-books-section" class="space-y-2">
                         <div class="flex items-center justify-between gap-2">
-                            <p style="color: var(--accent);" class="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5">
-                                <i data-lucide="cloud" class="w-3.5 h-3.5"></i>
-                                <span>Twoja półka w chmurze (Komputer • iPad • iPhone):</span>
-                            </p>
-                            <button type="button" id="sync-books-now-btn" style="background-color: var(--accent-soft); color: var(--accent); border-color: var(--accent);" class="px-2.5 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1">
-                                <i data-lucide="refresh-cw" class="w-3 h-3"></i>
-                                <span>Synchronizuj teraz</span>
-                            </button>
+                            <p style="color: var(--text-secondary);" class="text-[11px] font-bold uppercase tracking-wider">Twoja półka w chmurze:</p>
+                            <button type="button" id="sync-books-now-btn" style="background-color: var(--accent-soft); color: var(--accent);" class="px-2.5 py-1 rounded-lg text-[11px] font-bold">Synchronizuj teraz</button>
                         </div>
-                        <p id="cloud-books-status-hint" style="color: var(--text-secondary);" class="text-[11px]">
-                            Zaloguj się przez Google u góry, aby wgrane książki pojawiały się automatycznie na każdym urządzeniu.
-                        </p>
+                        <p id="cloud-books-status-hint" style="color: var(--text-secondary);" class="text-[11px]"></p>
                         <div id="cloud-books-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <p style="color: var(--text-secondary);" class="text-[11px] font-bold uppercase tracking-wider">Szukaj w Google Books (darmowe książki i fragmenty):</p>
+                        <div class="flex gap-2">
+                            <input type="text" id="gbooks-search-input" placeholder="Np. Fram over Polhavet, Ibsen, Hamsun, Sherlock..." style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="flex-1 px-3.5 py-2 rounded-xl border text-xs focus:outline-none">
+                            <button type="button" id="gbooks-search-btn" style="background-color: var(--accent); color: #fff;" class="px-4 py-2 rounded-xl text-xs font-bold shrink-0">Szukaj</button>
+                        </div>
+                        <div id="gbooks-results-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1"></div>
                     </div>
 
                     <div class="space-y-1.5">
@@ -2946,6 +2944,107 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             };
             $('tab-lib-books')?.addEventListener('click', () => switchLibraryTab('books'));
             $('tab-lib-paste')?.addEventListener('click', () => switchLibraryTab('paste'));
+
+            async function searchGoogleBooks(queryText) {
+                const q = (queryText || $('gbooks-search-input').value || '').trim();
+                const listEl = $('gbooks-results-list');
+                if (!q || !listEl) return;
+                listEl.innerHTML = `<p style="color: var(--text-secondary);" class="text-xs col-span-full py-2 text-center">Szukam „${q}” w Google Books...</p>`;
+                try {
+                    const url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&filter=free-ebooks&maxResults=12`;
+                    let res = await fetch(url);
+                    let data = await res.json();
+                    if (!data.items || data.items.length === 0) {
+                        res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=12`);
+                        data = await res.json();
+                    }
+                    const items = data.items || [];
+                    if (items.length === 0) {
+                        listEl.innerHTML = `<p style="color: var(--text-secondary);" class="text-xs col-span-full py-2 text-center">Brak wyników w Google Books.</p>`;
+                        return;
+                    }
+                    listEl.innerHTML = '';
+                    items.forEach((vol) => {
+                        const info = vol.volumeInfo || {};
+                        const access = vol.accessInfo || {};
+                        const title = info.title || 'Książka';
+                        const authors = Array.isArray(info.authors) ? info.authors.join(', ') : 'Autor nieznany';
+                        const hasTextSnippet = Boolean(vol.searchInfo?.textSnippet || info.description);
+                        const card = document.createElement('div');
+                        card.style.backgroundColor = 'var(--bg-elevated)';
+                        card.style.borderColor = 'var(--border-color)';
+                        card.className = 'p-3 rounded-2xl border flex flex-col justify-between gap-2 text-left';
+                        card.innerHTML = `
+                            <div class="space-y-0.5 min-w-0">
+                                <p class="text-xs font-bold truncate">${title}</p>
+                                <p style="color: var(--text-secondary);" class="text-[11px] truncate">${authors}</p>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" class="open-gbook-reader-btn flex-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-white" style="background-color: var(--accent);">Otwórz w LexiPage</button>
+                                ${access.webReaderLink ? `<a href="${access.webReaderLink}" target="_blank" rel="noopener" style="background-color: var(--bg-surface); border-color: var(--border-color);" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold">Podgląd</a>` : ''}
+                            </div>
+                        `;
+                        card.querySelector('.open-gbook-reader-btn').addEventListener('click', async () => {
+                            $('library-modal').classList.add('hidden');
+                            $('reader-loading-text').textContent = `Pobieram treść „${title}” z Google Books...`;
+                            $('reader-loading').classList.remove('hidden');
+                            try {
+                                const detailRes = await fetch(`https://www.googleapis.com/books/v1/volumes/${encodeURIComponent(vol.id)}`);
+                                const detail = await detailRes.json();
+                                const dInfo = detail.volumeInfo || info;
+                                const rawDesc = (dInfo.description || vol.searchInfo?.textSnippet || '').replace(/<[^>]+>/g, '\n\n').trim();
+                                const epubLink = detail.accessInfo?.epub?.downloadLink || detail.accessInfo?.epub?.acsTokenLink;
+                                const pdfLink = detail.accessInfo?.pdf?.downloadLink;
+
+                                let loadedFull = false;
+                                if (epubLink && !detail.accessInfo?.epub?.isAvailable === false) {
+                                    try {
+                                        const epubRes = await fetch(epubLink);
+                                        if (epubRes.ok) {
+                                            const blob = await epubRes.blob();
+                                            if (blob.size > 2000) {
+                                                await handleFileUpload(new File([blob], `${title}.epub`, { type: 'application/epub+zip' }));
+                                                loadedFull = true;
+                                            }
+                                        }
+                                    } catch (e) {}
+                                }
+                                if (!loadedFull && pdfLink) {
+                                    try {
+                                        const pdfRes = await fetch(pdfLink);
+                                        if (pdfRes.ok) {
+                                            const blob = await pdfRes.blob();
+                                            if (blob.size > 2000) {
+                                                await handleFileUpload(new File([blob], `${title}.pdf`, { type: 'application/pdf' }));
+                                                loadedFull = true;
+                                            }
+                                        }
+                                    } catch (e) {}
+                                }
+                                if (!loadedFull) {
+                                    if (!rawDesc || rawDesc.length < 30) {
+                                        throw new Error('Google Books udostępnia dla tego wydania tylko podgląd w przeglądarce (kliknij „Podgląd” lub wgraj plik z nb.no).');
+                                    }
+                                    loadDocument(title, rawDesc);
+                                    showToast(`Wczytano opis/fragment z Google Books: ${title}`);
+                                }
+                            } catch (err) {
+                                showToast(err.message);
+                            } finally {
+                                $('reader-loading').classList.add('hidden');
+                            }
+                        });
+                        listEl.appendChild(card);
+                    });
+                } catch (err) {
+                    listEl.innerHTML = `<p class="text-xs text-red-400 col-span-full">Błąd wyszukiwania Google Books: ${err.message}</p>`;
+                }
+            }
+
+            $('gbooks-search-btn')?.addEventListener('click', () => searchGoogleBooks());
+            $('gbooks-search-input')?.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') searchGoogleBooks();
+            });
 
             $('ai-generate-story-btn')?.addEventListener('click', async () => {
                 const topic = $('ai-story-topic-input').value.trim() || 'Tajemnicza podróż w górach';
