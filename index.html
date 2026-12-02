@@ -930,6 +930,9 @@
                     const user = auth.currentUser;
                     if (!user || user.isAnonymous) return;
                     await deleteDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'books', bookId));
+                    for (let i = 1; i <= 25; i++) {
+                        await deleteDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'books', `${bookId}__part_${i}`)).catch(() => {});
+                    }
                 };
             } catch (err) {
                 console.warn('Tryb lokalny:', err);
@@ -1160,18 +1163,39 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
         function splitTextIntoPages(text, charsPerPage = 1650) {
             const normalized = (text || '').replace(/\r\n/g, '\n').trim();
             if (!normalized) return [''];
-            const paragraphs = normalized.split(/\n{2,}/);
+            const rawParagraphs = normalized.split(/\n{2,}/);
+            const paragraphs = [];
+
+            // Jeśli akapit jest gigantyczny (np. cały rozdział bez podwójnych enterów), podziel go na granicy zdań
+            for (const rawP of rawParagraphs) {
+                const cleanP = rawP.trim();
+                if (!cleanP) continue;
+                if (cleanP.length <= charsPerPage) {
+                    paragraphs.push(cleanP);
+                } else {
+                    const sentences = cleanP.match(/[^.!?]+[.!?]+(?:\s+|$)|[^.!?]+$/g) || [cleanP];
+                    let chunk = '';
+                    for (const s of sentences) {
+                        if ((chunk + s).length > charsPerPage && chunk.length > 150) {
+                            paragraphs.push(chunk.trim());
+                            chunk = s;
+                        } else {
+                            chunk += s;
+                        }
+                    }
+                    if (chunk.trim()) paragraphs.push(chunk.trim());
+                }
+            }
+
             const pages = [];
             let current = '';
 
             for (const para of paragraphs) {
-                const cleanPara = para.trim();
-                if (!cleanPara) continue;
-                if ((current + '\n\n' + cleanPara).length > charsPerPage && current.length > 250) {
+                if ((current + '\n\n' + para).length > charsPerPage && current.length > 250) {
                     pages.push(current.trim());
-                    current = cleanPara;
+                    current = para;
                 } else {
-                    current = current ? current + '\n\n' + cleanPara : cleanPara;
+                    current = current ? current + '\n\n' + para : para;
                 }
             }
             if (current.trim()) pages.push(current.trim());
@@ -2115,14 +2139,98 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                 } else if (ext === 'epub' && window.JSZip) {
                     const buf = await file.arrayBuffer();
                     const zip = await JSZip.loadAsync(buf);
-                    const htmlFiles = Object.keys(zip.files).filter(k => /\.(xhtml|html|htm)$/i.test(k)).sort();
+                    const allZipKeys = Object.keys(zip.files);
+
+                    // 1. Spróbuj odczytać oficjalny manifest EPUB (container.xml -> content.opf -> spine)
+                    let orderedChapterPaths = [];
+                    try {
+                        const containerKey = allZipKeys.find(k => k.toLowerCase() === 'meta-inf/container.xml');
+                        if (containerKey) {
+                            const containerXml = await zip.files[containerKey].async('string');
+                            const containerDoc = new DOMParser().parseFromString(containerXml, 'application/xml');
+                            const rootfileEl = containerDoc.querySelector('rootfile');
+                            const opfPath = rootfileEl?.getAttribute('full-path');
+                            if (opfPath) {
+                                const opfKey = allZipKeys.find(k => k.toLowerCase() === opfPath.toLowerCase());
+                                if (opfKey) {
+                                    const opfXml = await zip.files[opfKey].async('string');
+                                    const opfDoc = new DOMParser().parseFromString(opfXml, 'application/xml');
+                                    const opfDir = opfKey.includes('/') ? opfKey.slice(0, opfKey.lastIndexOf('/') + 1) : '';
+
+                                    const manifestMap = new Map();
+                                    opfDoc.querySelectorAll('manifest > item').forEach(item => {
+                                        const id = item.getAttribute('id');
+                                        const href = item.getAttribute('href');
+                                        const mediaType = (item.getAttribute('media-type') || '').toLowerCase();
+                                        if (id && href && /html|xml/.test(mediaType)) {
+                                            manifestMap.set(id, decodeURIComponent(href.split('#')[0]));
+                                        }
+                                    });
+
+                                    opfDoc.querySelectorAll('spine > itemref').forEach(ref => {
+                                        const idref = ref.getAttribute('idref');
+                                        const relHref = manifestMap.get(idref);
+                                        if (relHref) {
+                                            const fullTarget = (opfDir + relHref).replace(/^\.\//, '');
+                                            const matchedKey = allZipKeys.find(k => k.toLowerCase() === fullTarget.toLowerCase())
+                                                || allZipKeys.find(k => k.toLowerCase().endsWith('/' + relHref.toLowerCase()));
+                                            if (matchedKey && !orderedChapterPaths.includes(matchedKey)) {
+                                                orderedChapterPaths.push(matchedKey);
+                                            }
+                                        }
+                                    });
+                                }
+                            }
+                        }
+                    } catch (spineErr) {
+                        console.warn('EPUB spine fallback:', spineErr);
+                    }
+
+                    // 2. Fallback: wszystkie pliki rozdziałów w archiwum EPUB
+                    if (orderedChapterPaths.length === 0) {
+                        orderedChapterPaths = allZipKeys
+                            .filter(k => /\.(xhtml|html|htm|xml)$/i.test(k) && !/^(meta-inf|mimetype|toc\.ncx)/i.test(k) && !/\.opf$/i.test(k))
+                            .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+                    }
+
+                    const extractParagraphsFromMarkup = (rawMarkup) => {
+                        let docParsed = new DOMParser().parseFromString(rawMarkup, 'text/html');
+                        let rootNode = docParsed.body;
+                        if (!rootNode || !(rootNode.textContent || '').trim()) {
+                            docParsed = new DOMParser().parseFromString(rawMarkup, 'application/xml');
+                            rootNode = docParsed.documentElement;
+                        }
+                        if (!rootNode) return '';
+
+                        rootNode.querySelectorAll('script, style, nav').forEach(el => el.remove());
+                        const blocks = rootNode.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, blockquote');
+                        if (blocks.length > 0) {
+                            const lines = [];
+                            blocks.forEach(b => {
+                                const t = (b.textContent || '').replace(/\s+/g, ' ').trim();
+                                if (t) lines.push(t);
+                            });
+                            if (lines.join('').length > 30) {
+                                return lines.join('\n\n');
+                            }
+                        }
+                        return (rootNode.textContent || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+                    };
+
                     let full = '';
-                    for (const f of htmlFiles) {
+                    for (const f of orderedChapterPaths) {
                         const raw = await zip.files[f].async('string');
-                        const docHtml = new DOMParser().parseFromString(raw, 'text/html');
-                        full += (docHtml.body?.textContent || '') + '\n\n';
+                        const chapterText = extractParagraphsFromMarkup(raw);
+                        if (chapterText) {
+                            full += chapterText + '\n\n';
+                        }
+                    }
+
+                    if (!full.trim()) {
+                        throw new Error('Nie znaleziono tekstu w pliku EPUB.');
                     }
                     loadDocument(name, full);
+                    showToast(`Wczytano całą książkę EPUB (${state.pages.length} stron)!`);
                 } else {
                     showToast('Obsługiwane formaty to PDF (również skany), EPUB, TXT oraz zdjęcia JPG/PNG.');
                 }
