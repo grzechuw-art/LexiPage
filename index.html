@@ -290,7 +290,7 @@
                 <div class="flex items-center gap-1.5">
                     <button type="button" id="prev-page-btn" style="background-color: var(--bg-elevated);" class="touch-target px-3 rounded-xl text-xs font-bold disabled:opacity-40">‹ Poprz.</button>
                     <div class="flex items-center gap-1 text-xs font-semibold px-1">
-                        <input type="number" id="page-number-input" min="1" value="1" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="w-11 text-center py-1.5 rounded-lg border font-bold focus:outline-none">
+                        <input type="number" id="page-number-input" min="1" value="1" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="w-14 text-center py-1.5 rounded-lg border font-bold focus:outline-none">
                         <span>/ <span id="total-pages-display">1</span></span>
                     </div>
                     <button type="button" id="next-page-btn" style="background-color: var(--bg-elevated);" class="touch-target px-3 rounded-xl text-xs font-bold disabled:opacity-40">Nast. ›</button>
@@ -841,7 +841,7 @@
                 window.cloudSync.saveCloudBook = async (bookData) => {
                     const user = auth.currentUser;
                     if (!user || user.isAnonymous) return;
-                    const CHUNK_SIZE = 240000;
+                    const CHUNK_SIZE = 220000;
                     const fullText = bookData.text || '';
                     const totalChunks = Math.max(1, Math.ceil(fullText.length / CHUNK_SIZE));
 
@@ -859,58 +859,6 @@
                         }, { merge: true });
                     }
 
-                    await setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'settings', 'config'), {
-                        lastActiveBookId: bookData.id,
-                        updatedAt: Date.now()
-                    }, { merge: true });
-                };
-
-                window.cloudSync.setLastActiveBook = async (bookId) => {
-                    const user = auth.currentUser;
-                    if (!user || user.isAnonymous) return;
-                    await setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'settings', 'config'), {
-                        lastActiveBookId: bookId,
-                        updatedAt: Date.now()
-                    }, { merge: true });
-                };
-
-                window.cloudSync.deleteCloudBook = async (bookId) => {
-                    const user = auth.currentUser;
-                    if (!user || user.isAnonymous) return;
-                    await deleteDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'books', bookId));
-                    for (let i = 1; i <= 15; i++) {
-                        await deleteDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'books', `${bookId}__part_${i}`)).catch(() => {});
-                    }
-                };
-
-                window.cloudSync.deleteVocabItem = async (id) => {
-                    const user = auth.currentUser;
-                    if (!user || user.isAnonymous) return;
-                    await deleteDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'vocab', id));
-                };
-
-                window.cloudSync.saveUserApiKey = async (key) => {
-                    const user = auth.currentUser;
-                    if (!user || user.isAnonymous) return;
-                    await setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'settings', 'config'), {
-                        geminiApiKey: key,
-                        updatedAt: Date.now()
-                    }, { merge: true });
-                };
-
-                window.cloudSync.saveReadingProgress = async (bookId, data) => {
-                    const user = auth.currentUser;
-                    if (!user || user.isAnonymous) return;
-                    await setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'progress', bookId), {
-                        ...data,
-                        updatedAt: Date.now()
-                    }, { merge: true });
-                };
-
-                window.cloudSync.saveCloudBook = async (bookData) => {
-                    const user = auth.currentUser;
-                    if (!user || user.isAnonymous) return;
-                    await setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'books', bookData.id), bookData, { merge: true });
                     await setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'settings', 'config'), {
                         lastActiveBookId: bookData.id,
                         updatedAt: Date.now()
@@ -1166,7 +1114,6 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             const rawParagraphs = normalized.split(/\n{2,}/);
             const paragraphs = [];
 
-            // Jeśli akapit jest gigantyczny (np. cały rozdział bez podwójnych enterów), podziel go na granicy zdań
             for (const rawP of rawParagraphs) {
                 const cleanP = rawP.trim();
                 if (!cleanP) continue;
@@ -1222,7 +1169,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             const bookEntry = {
                 id,
                 title: cleanTitle,
-                text: cleanText.slice(0, 2500000),
+                text: cleanText.slice(0, 3500000),
                 lang: lang || state.learningLang,
                 updatedAt: Date.now()
             };
@@ -1255,7 +1202,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                     state.cloudBooks.unshift({
                         id: currentId,
                         title: state.docTitle,
-                        text: state.fullText.slice(0, 2500000),
+                        text: state.fullText.slice(0, 3500000),
                         lang: state.learningLang,
                         updatedAt: Date.now()
                     });
@@ -2101,15 +2048,18 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                     const buf = await file.arrayBuffer();
                     const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
                     let full = '';
-                    const maxPages = Math.min(pdf.numPages, 150);
+                    const maxPages = Math.min(pdf.numPages, 1200);
                     for (let i = 1; i <= maxPages; i++) {
+                        if (i % 50 === 0) {
+                            $('reader-loading-text').textContent = `Wczytuję PDF: strona ${i} z ${maxPages}...`;
+                        }
                         const page = await pdf.getPage(i);
                         const content = await page.getTextContent();
                         full += content.items.map(it => it.str).join(' ') + '\n\n';
                     }
 
                     if (full.replace(/\s+/g, '').length < 40) {
-                        const ocrPagesLimit = Math.min(pdf.numPages, 25);
+                        const ocrPagesLimit = Math.min(pdf.numPages, 30);
                         let ocrCollected = '';
                         const canvas = document.createElement('canvas');
                         const ctx = canvas.getContext('2d');
@@ -2141,7 +2091,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                     const zip = await JSZip.loadAsync(buf);
                     const allZipKeys = Object.keys(zip.files);
 
-                    // 1. Spróbuj odczytać oficjalny manifest EPUB (container.xml -> content.opf -> spine)
+                    // 1. Odczyt oficjalnego manifestu EPUB (container.xml -> content.opf -> spine)
                     let orderedChapterPaths = [];
                     try {
                         const containerKey = allZipKeys.find(k => k.toLowerCase() === 'meta-inf/container.xml');
@@ -2161,8 +2111,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                                     opfDoc.querySelectorAll('manifest > item').forEach(item => {
                                         const id = item.getAttribute('id');
                                         const href = item.getAttribute('href');
-                                        const mediaType = (item.getAttribute('media-type') || '').toLowerCase();
-                                        if (id && href && /html|xml/.test(mediaType)) {
+                                        if (id && href) {
                                             manifestMap.set(id, decodeURIComponent(href.split('#')[0]));
                                         }
                                     });
@@ -2170,7 +2119,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                                     opfDoc.querySelectorAll('spine > itemref').forEach(ref => {
                                         const idref = ref.getAttribute('idref');
                                         const relHref = manifestMap.get(idref);
-                                        if (relHref) {
+                                        if (relHref && !/\.ncx$/i.test(relHref)) {
                                             const fullTarget = (opfDir + relHref).replace(/^\.\//, '');
                                             const matchedKey = allZipKeys.find(k => k.toLowerCase() === fullTarget.toLowerCase())
                                                 || allZipKeys.find(k => k.toLowerCase().endsWith('/' + relHref.toLowerCase()));
@@ -2193,6 +2142,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                             .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
                     }
 
+                    // Niezawodny ekstraktor akapitów (obsługuje <p>, <div>, <section>, <br> bez obcinania treści)
                     const extractParagraphsFromMarkup = (rawMarkup) => {
                         let docParsed = new DOMParser().parseFromString(rawMarkup, 'text/html');
                         let rootNode = docParsed.body;
@@ -2203,16 +2153,45 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                         if (!rootNode) return '';
 
                         rootNode.querySelectorAll('script, style, nav').forEach(el => el.remove());
-                        const blocks = rootNode.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, blockquote');
-                        if (blocks.length > 0) {
-                            const lines = [];
-                            blocks.forEach(b => {
-                                const t = (b.textContent || '').replace(/\s+/g, ' ').trim();
-                                if (t) lines.push(t);
-                            });
-                            if (lines.join('').length > 30) {
-                                return lines.join('\n\n');
+
+                        // Zamień znaczniki blokowe i <br> na podwójne entery, aby zachować pełną treść z <p>, <div> i <section>
+                        const blockTags = new Set(['P', 'DIV', 'SECTION', 'ARTICLE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'BLOCKQUOTE', 'PRE', 'TR']);
+                        const chunks = [];
+                        let currentLine = '';
+
+                        const walk = (node) => {
+                            if (node.nodeType === Node.TEXT_NODE) {
+                                currentLine += node.nodeValue || '';
+                                return;
                             }
+                            if (node.nodeType !== Node.ELEMENT_NODE) return;
+                            const tag = node.tagName.toUpperCase();
+                            if (tag === 'BR') {
+                                if (currentLine.trim()) chunks.push(currentLine.replace(/\s+/g, ' ').trim());
+                                currentLine = '';
+                                return;
+                            }
+                            const isBlock = blockTags.has(tag);
+                            if (isBlock && currentLine.trim()) {
+                                chunks.push(currentLine.replace(/\s+/g, ' ').trim());
+                                currentLine = '';
+                            }
+                            for (const child of node.childNodes) {
+                                walk(child);
+                            }
+                            if (isBlock && currentLine.trim()) {
+                                chunks.push(currentLine.replace(/\s+/g, ' ').trim());
+                                currentLine = '';
+                            }
+                        };
+
+                        walk(rootNode);
+                        if (currentLine.trim()) {
+                            chunks.push(currentLine.replace(/\s+/g, ' ').trim());
+                        }
+
+                        if (chunks.length > 0) {
+                            return chunks.join('\n\n');
                         }
                         return (rootNode.textContent || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
                     };
@@ -2693,7 +2672,6 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                 if (e.target.files?.[0]) handleFileUpload(e.target.files[0]);
             });
 
-            // Wyszukiwanie fragmentów wewnątrz otwartej książki
             const openSearchModal = () => $('search-modal').classList.remove('hidden');
             $('open-search-btn')?.addEventListener('click', openSearchModal);
             $('mobile-search-trigger')?.addEventListener('click', openSearchModal);
@@ -2837,7 +2815,6 @@ Zwróć wyłącznie JSON:
                 box.scrollTop = box.scrollHeight;
             });
 
-            // Nawigacja dolna na iPhonie / iPadzie
             $('close-tutor-mobile')?.addEventListener('click', closeMobileTutor);
             $('mob-nav-reader')?.addEventListener('click', closeMobileTutor);
             $('mob-nav-tutor')?.addEventListener('click', openMobileTutorIfNeeded);
