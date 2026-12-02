@@ -161,16 +161,16 @@
 
     <!-- GÓRNY PASEK NAWIGACJI (ZOPTYMALIZOWANY POD IPHONE, IPAD I DESKTOP) -->
     <header style="background-color: var(--bg-surface); border-color: var(--border-color);" class="sticky top-0 z-30 border-b backdrop-blur-md">
-        <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
-            <!-- Lewa strona: Logo + Język + Tytuł -->
-            <div class="flex items-center gap-2 min-w-0">
-                <div style="background-color: var(--accent);" class="w-9 h-9 rounded-xl flex items-center justify-center text-white shrink-0 shadow-md">
-                    <i data-lucide="book-open" class="w-5 h-5"></i>
+        <div class="max-w-7xl mx-auto px-2.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-1.5">
+            <!-- Lewa strona: Logo + Język + Tytuł (kompaktowe na iPhonie, pełne od tabletu) -->
+            <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink">
+                <div style="background-color: var(--accent);" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-white shrink-0 shadow-md">
+                    <i data-lucide="book-open" class="w-4 h-4 sm:w-5 sm:h-5"></i>
                 </div>
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
-                        <span class="font-extrabold tracking-tight text-sm sm:text-lg">LexiPage</span>
-                        <select id="learning-lang-select" style="background-color: var(--accent-soft); color: var(--accent);" class="text-xs font-bold px-2 py-1 rounded-full cursor-pointer focus:outline-none">
+                        <span class="hidden sm:inline font-extrabold tracking-tight text-lg">LexiPage</span>
+                        <select id="learning-lang-select" style="background-color: var(--accent-soft); color: var(--accent);" class="text-xs font-bold px-2 py-1 rounded-lg cursor-pointer focus:outline-none">
                             <option value="no">NO</option>
                             <option value="en">EN</option>
                             <option value="es">ES</option>
@@ -179,21 +179,21 @@
                             <option value="it">IT</option>
                         </select>
                     </div>
-                    <p id="header-doc-title" style="color: var(--text-secondary);" class="text-[11px] truncate max-w-[115px] sm:max-w-[230px]">Hyttetur i Jotunheimen</p>
+                    <p id="header-doc-title" style="color: var(--text-secondary);" class="hidden sm:block text-[11px] truncate max-w-[230px]">Hyttetur i Jotunheimen</p>
                 </div>
             </div>
 
             <!-- Prawa strona: Najważniejsze przyciski na telefon + pełny zestaw na tablet/desktop -->
-            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                <button id="quick-toggle-gt-btn" type="button" style="background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent);" class="touch-target px-2.5 rounded-xl border text-[11px] sm:text-xs font-bold gap-1 transition" title="Google Translate">
+            <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+                <button id="quick-toggle-gt-btn" type="button" style="background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent);" class="min-h-[38px] px-2 sm:px-2.5 rounded-xl border text-[11px] sm:text-xs font-bold inline-flex items-center justify-center transition" title="Google Translate">
                     <span>GT: ON</span>
                 </button>
 
-                <button id="quick-toggle-ai-btn" type="button" style="background-color: var(--bg-elevated); border-color: var(--border-color); color: var(--text-secondary);" class="touch-target px-2.5 rounded-xl border text-[11px] sm:text-xs font-bold gap-1 transition" title="Analiza Gemini AI">
+                <button id="quick-toggle-ai-btn" type="button" style="background-color: var(--bg-elevated); border-color: var(--border-color); color: var(--text-secondary);" class="min-h-[38px] px-2 sm:px-2.5 rounded-xl border text-[11px] sm:text-xs font-bold inline-flex items-center justify-center transition" title="Analiza Gemini AI">
                     <span>AI: OFF</span>
                 </button>
 
-                <button id="toggle-mute-btn" type="button" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="touch-target px-2.5 rounded-xl border text-xs font-semibold gap-1 transition" title="Wycisz lub włącz głos">
+                <button id="toggle-mute-btn" type="button" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="min-h-[38px] min-w-[38px] px-2 sm:px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1 transition" title="Wycisz lub włącz głos">
                     <i id="mute-icon" data-lucide="volume-2" class="w-4 h-4" style="color: var(--accent);"></i>
                     <span id="mute-label" class="hidden xl:inline">Dźwięk</span>
                 </button>
@@ -225,12 +225,12 @@
                     <span id="vocab-count-badge" style="background-color: var(--accent); color: #fff;" class="px-1.5 py-0.5 text-[10px] font-bold rounded-full">0</span>
                 </button>
 
-                <button id="toggle-settings-btn" type="button" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="touch-target px-2.5 rounded-xl border relative" title="Ustawienia">
+                <button id="toggle-settings-btn" type="button" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="min-h-[38px] min-w-[38px] px-2 sm:px-2.5 rounded-xl border inline-flex items-center justify-center relative" title="Ustawienia">
                     <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
-                    <span id="api-key-status-dot" class="w-2 h-2 rounded-full bg-amber-500 absolute top-2 right-2"></span>
+                    <span id="api-key-status-dot" class="w-2 h-2 rounded-full bg-amber-500 absolute top-1.5 right-1.5"></span>
                 </button>
 
-                <button id="google-auth-btn" type="button" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="touch-target px-2.5 sm:px-3 rounded-xl border text-xs font-semibold gap-1.5">
+                <button id="google-auth-btn" type="button" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="min-h-[38px] min-w-[38px] px-2 sm:px-3 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5">
                     <i data-lucide="user-check" class="w-4 h-4" style="color: var(--accent);"></i>
                     <span id="auth-btn-label" class="hidden sm:inline">Google</span>
                 </button>
