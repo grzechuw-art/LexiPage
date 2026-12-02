@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>LexiPage — Interaktywny Czytnik Książek & Tutor AI</title>
 
     <!-- Tailwind CSS -->
@@ -29,7 +29,7 @@
             --text-secondary: #a8a29e;
             --accent: #f59e0b;
             --accent-soft: rgba(245, 158, 11, 0.16);
-            --border-color: rgba(255, 255, 255, 0.09);
+            --border-color: rgba(255, 255, 255, 0.1);
             --reader-font-size: 19px;
             --reader-line-height: 1.85;
             --reader-font-family: 'Lora', Georgia, serif;
@@ -62,22 +62,38 @@
             -webkit-tap-highlight-color: transparent;
         }
 
+        html, body {
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+
         body {
             background-color: var(--bg-app);
             color: var(--text-primary);
             font-family: 'Inter', sans-serif;
             margin: 0;
             padding: 0;
-            overflow-x: hidden;
+            padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
             transition: background-color 0.25s ease, color 0.25s ease;
         }
 
+        @media (min-width: 1024px) {
+            body {
+                padding-bottom: 1.5rem;
+            }
+        }
+
+        button, label[for="file-upload-input"], select, .word-token {
+            touch-action: manipulation;
+        }
+
         .touch-target {
-            min-height: 44px;
-            min-width: 44px;
+            min-height: 42px;
+            min-width: 42px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
+            cursor: pointer;
         }
 
         .reader-typography {
@@ -93,12 +109,10 @@
 
         .word-token {
             display: inline;
-            padding: 1px 2px;
+            padding: 2px 2px;
             border-radius: 5px;
             cursor: pointer;
             transition: background-color 0.12s ease, color 0.12s ease;
-            user-select: text;
-            -webkit-user-select: text;
         }
 
         .word-token.range-selected-word {
@@ -120,8 +134,8 @@
         }
 
         ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
+            width: 5px;
+            height: 5px;
         }
         ::-webkit-scrollbar-track {
             background: transparent;
@@ -132,30 +146,31 @@
         }
 
         @keyframes fadeUp {
-            from { opacity: 0; transform: translateY(10px); }
+            from { opacity: 0; transform: translateY(8px); }
             to { opacity: 1; transform: translateY(0); }
         }
         .animate-fade-up {
-            animation: fadeUp 0.22s ease-out forwards;
+            animation: fadeUp 0.2s ease-out forwards;
         }
     </style>
 </head>
-<body class="min-h-screen flex flex-col pb-20 lg:pb-0">
+<body class="min-h-screen flex flex-col">
 
     <!-- POWIADOMIENIA TOAST -->
-    <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 w-11/12 max-w-md"></div>
+    <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-[60] pointer-events-none flex flex-col items-center gap-2 w-11/12 max-w-md"></div>
 
-    <!-- GÓRNY PASEK NAWIGACJI -->
+    <!-- GÓRNY PASEK NAWIGACJI (ZOPTYMALIZOWANY POD IPHONE, IPAD I DESKTOP) -->
     <header style="background-color: var(--bg-surface); border-color: var(--border-color);" class="sticky top-0 z-30 border-b backdrop-blur-md">
         <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 min-w-0">
+            <!-- Lewa strona: Logo + Język + Tytuł -->
+            <div class="flex items-center gap-2 min-w-0">
                 <div style="background-color: var(--accent);" class="w-9 h-9 rounded-xl flex items-center justify-center text-white shrink-0 shadow-md">
                     <i data-lucide="book-open" class="w-5 h-5"></i>
                 </div>
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
-                        <span class="font-extrabold tracking-tight text-base sm:text-lg truncate">LexiPage</span>
-                        <select id="learning-lang-select" style="background-color: var(--accent-soft); color: var(--accent);" class="text-xs font-bold px-2 py-0.5 rounded-full cursor-pointer focus:outline-none">
+                        <span class="font-extrabold tracking-tight text-sm sm:text-lg">LexiPage</span>
+                        <select id="learning-lang-select" style="background-color: var(--accent-soft); color: var(--accent);" class="text-xs font-bold px-2 py-1 rounded-full cursor-pointer focus:outline-none">
                             <option value="no">NO</option>
                             <option value="en">EN</option>
                             <option value="es">ES</option>
@@ -164,59 +179,58 @@
                             <option value="it">IT</option>
                         </select>
                     </div>
-                    <p id="header-doc-title" style="color: var(--text-secondary);" class="text-[11px] truncate max-w-[140px] sm:max-w-[240px]">Hyttetur i Jotunheimen</p>
+                    <p id="header-doc-title" style="color: var(--text-secondary);" class="text-[11px] truncate max-w-[115px] sm:max-w-[230px]">Hyttetur i Jotunheimen</p>
                 </div>
             </div>
 
-            <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto">
-                <button id="quick-toggle-gt-btn" type="button" style="background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent);" class="touch-target px-2.5 sm:px-3 rounded-xl border text-xs font-bold gap-1 hover:opacity-85 transition shrink-0" title="Włącz lub wyłącz szybkie tłumaczenie Google Translate">
-                    <i data-lucide="languages" class="w-3.5 h-3.5"></i>
+            <!-- Prawa strona: Najważniejsze przyciski na telefon + pełny zestaw na tablet/desktop -->
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button id="quick-toggle-gt-btn" type="button" style="background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent);" class="touch-target px-2.5 rounded-xl border text-[11px] sm:text-xs font-bold gap-1 transition" title="Google Translate">
                     <span>GT: ON</span>
                 </button>
 
-                <button id="quick-toggle-ai-btn" type="button" style="background-color: var(--bg-elevated); border-color: var(--border-color); color: var(--text-secondary);" class="touch-target px-2.5 sm:px-3 rounded-xl border text-xs font-bold gap-1 hover:opacity-85 transition shrink-0" title="Włącz lub wyłącz automatyczną analizę Gemini AI">
-                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                <button id="quick-toggle-ai-btn" type="button" style="background-color: var(--bg-elevated); border-color: var(--border-color); color: var(--text-secondary);" class="touch-target px-2.5 rounded-xl border text-[11px] sm:text-xs font-bold gap-1 transition" title="Analiza Gemini AI">
                     <span>AI: OFF</span>
                 </button>
 
-                <button id="toggle-mute-btn" type="button" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="touch-target px-2.5 sm:px-3 rounded-xl border text-xs font-semibold gap-1.5 hover:opacity-85 transition shrink-0" title="Wycisz lub włącz głos lektora">
+                <button id="toggle-mute-btn" type="button" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="touch-target px-2.5 rounded-xl border text-xs font-semibold gap-1 transition" title="Wycisz lub włącz głos">
                     <i id="mute-icon" data-lucide="volume-2" class="w-4 h-4" style="color: var(--accent);"></i>
-                    <span id="mute-label" class="hidden md:inline">Dźwięk</span>
+                    <span id="mute-label" class="hidden xl:inline">Dźwięk</span>
                 </button>
 
-                <button id="open-trainer-btn" type="button" style="background-color: var(--bg-elevated); border-color: var(--accent); color: var(--accent);" class="touch-target px-2.5 sm:px-3 rounded-xl border text-xs font-bold gap-1.5 hover:opacity-85 transition shrink-0" title="Trener AI: Potoczne zdania, gramatyka i czasy">
+                <!-- Przyciski widoczne od tabletu/desktopu (na iPhonie przeniesione do dolnego paska, żeby nie ściskać ekranu) -->
+                <button id="open-trainer-btn" type="button" style="background-color: var(--bg-elevated); border-color: var(--accent); color: var(--accent);" class="hidden md:inline-flex touch-target px-3 rounded-xl border text-xs font-bold gap-1.5 transition">
                     <i data-lucide="graduation-cap" class="w-4 h-4"></i>
-                    <span class="hidden sm:inline">Trener</span>
+                    <span>Trener</span>
                 </button>
 
-                <button id="open-search-btn" type="button" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="touch-target px-2.5 sm:px-3 rounded-xl border text-xs font-semibold gap-1.5 hover:opacity-85 transition shrink-0" title="Szukaj w książce">
+                <button id="open-search-btn" type="button" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="hidden md:inline-flex touch-target px-2.5 rounded-xl border text-xs font-semibold gap-1.5 transition" title="Szukaj w książce">
                     <i data-lucide="search" class="w-4 h-4" style="color: var(--accent);"></i>
-                    <span class="hidden md:inline">Szukaj</span>
                 </button>
 
-                <button id="open-library-btn" type="button" style="background-color: var(--accent); color: #fff;" class="touch-target px-3 sm:px-3.5 rounded-xl text-xs font-bold gap-1.5 shadow-sm hover:opacity-90 transition shrink-0">
+                <button id="open-library-btn" type="button" style="background-color: var(--accent); color: #fff;" class="hidden sm:inline-flex touch-target px-3 rounded-xl text-xs font-bold gap-1.5 shadow-sm transition">
                     <i data-lucide="globe" class="w-4 h-4"></i>
-                    <span class="hidden sm:inline">Biblioteka</span>
+                    <span>Biblioteka</span>
                 </button>
 
-                <label for="file-upload-input" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="touch-target px-3 rounded-xl border text-xs font-semibold gap-1.5 cursor-pointer hover:opacity-85 transition shrink-0">
+                <label for="file-upload-input" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="hidden sm:inline-flex touch-target px-3 rounded-xl border text-xs font-semibold gap-1.5 cursor-pointer transition" title="Wgraj plik PDF, EPUB lub TXT">
                     <i data-lucide="file-up" class="w-4 h-4" style="color: var(--accent);"></i>
-                    <span class="hidden md:inline">PDF / EPUB</span>
+                    <span class="hidden lg:inline">PDF / EPUB</span>
                 </label>
                 <input id="file-upload-input" type="file" accept=".txt,.pdf,.epub" class="hidden">
 
-                <button id="toggle-settings-btn" type="button" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="touch-target px-2.5 rounded-xl border relative shrink-0" title="Wygląd i ustawienia">
+                <button id="open-vocab-btn" type="button" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="hidden sm:inline-flex touch-target px-3 rounded-xl border text-xs font-semibold gap-1.5 relative">
+                    <i data-lucide="bookmark" class="w-4 h-4" style="color: var(--accent);"></i>
+                    <span class="hidden lg:inline">Słowniczek</span>
+                    <span id="vocab-count-badge" style="background-color: var(--accent); color: #fff;" class="px-1.5 py-0.5 text-[10px] font-bold rounded-full">0</span>
+                </button>
+
+                <button id="toggle-settings-btn" type="button" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="touch-target px-2.5 rounded-xl border relative" title="Ustawienia">
                     <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
                     <span id="api-key-status-dot" class="w-2 h-2 rounded-full bg-amber-500 absolute top-2 right-2"></span>
                 </button>
 
-                <button id="open-vocab-btn" type="button" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="touch-target px-3 rounded-xl border text-xs font-semibold gap-1.5 relative shrink-0">
-                    <i data-lucide="bookmark" class="w-4 h-4" style="color: var(--accent);"></i>
-                    <span class="hidden sm:inline">Słowniczek</span>
-                    <span id="vocab-count-badge" style="background-color: var(--accent); color: #fff;" class="px-1.5 py-0.5 text-[10px] font-bold rounded-full">0</span>
-                </button>
-
-                <button id="google-auth-btn" type="button" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="touch-target px-3 rounded-xl border text-xs font-semibold gap-1.5 shrink-0">
+                <button id="google-auth-btn" type="button" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="touch-target px-2.5 sm:px-3 rounded-xl border text-xs font-semibold gap-1.5">
                     <i data-lucide="user-check" class="w-4 h-4" style="color: var(--accent);"></i>
                     <span id="auth-btn-label" class="hidden sm:inline">Google</span>
                 </button>
@@ -225,27 +239,27 @@
     </header>
 
     <!-- ROZWIJANY PANEL USTAWIEŃ -->
-    <div id="settings-drawer" style="background-color: var(--bg-surface); border-color: var(--border-color);" class="hidden border-b px-4 py-4 shadow-lg animate-fade-up">
+    <div id="settings-drawer" style="background-color: var(--bg-surface); border-color: var(--border-color);" class="hidden border-b px-4 py-4 shadow-lg animate-fade-up z-20">
         <div class="max-w-5xl mx-auto space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-2">
                     <span style="color: var(--text-secondary);" class="text-xs font-semibold">Motyw:</span>
-                    <button type="button" data-set-theme="dark" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-neutral-800 text-white border border-neutral-700">Noc</button>
-                    <button type="button" data-set-theme="sepia" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#f3ece0] text-[#292218] border border-[#d6c7b2]">Sepia</button>
-                    <button type="button" data-set-theme="light" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-gray-900 border border-gray-300">Dzień</button>
+                    <button type="button" data-set-theme="dark" class="px-3 py-2 rounded-lg text-xs font-bold bg-neutral-800 text-white border border-neutral-700">Noc</button>
+                    <button type="button" data-set-theme="sepia" class="px-3 py-2 rounded-lg text-xs font-bold bg-[#f3ece0] text-[#292218] border border-[#d6c7b2]">Sepia</button>
+                    <button type="button" data-set-theme="light" class="px-3 py-2 rounded-lg text-xs font-bold bg-white text-gray-900 border border-gray-300">Dzień</button>
                 </div>
 
                 <div class="flex items-center gap-2">
                     <span style="color: var(--text-secondary);" class="text-xs font-semibold">Czcionka:</span>
-                    <button type="button" id="font-dec-btn" style="background-color: var(--bg-elevated);" class="w-9 h-9 rounded-lg font-bold text-sm">A-</button>
-                    <span id="font-size-label" class="text-xs font-mono w-10 text-center">19px</span>
-                    <button type="button" id="font-inc-btn" style="background-color: var(--bg-elevated);" class="w-9 h-9 rounded-lg font-bold text-sm">A+</button>
+                    <button type="button" id="font-dec-btn" style="background-color: var(--bg-elevated);" class="w-10 h-10 rounded-lg font-bold text-sm">A-</button>
+                    <span id="font-size-label" class="text-xs font-mono w-11 text-center">19px</span>
+                    <button type="button" id="font-inc-btn" style="background-color: var(--bg-elevated);" class="w-10 h-10 rounded-lg font-bold text-sm">A+</button>
                 </div>
 
                 <div class="flex items-center gap-2">
                     <span style="color: var(--text-secondary);" class="text-xs font-semibold">Krój:</span>
-                    <button type="button" data-set-font="serif" style="background-color: var(--bg-elevated);" class="px-3 py-1.5 rounded-lg text-xs font-serif">Książkowy</button>
-                    <button type="button" data-set-font="sans" style="background-color: var(--bg-elevated);" class="px-3 py-1.5 rounded-lg text-xs font-sans">Nowoczesny</button>
+                    <button type="button" data-set-font="serif" style="background-color: var(--bg-elevated);" class="px-3 py-2 rounded-lg text-xs font-serif">Książkowy</button>
+                    <button type="button" data-set-font="sans" style="background-color: var(--bg-elevated);" class="px-3 py-2 rounded-lg text-xs font-sans">Nowoczesny</button>
                 </div>
             </div>
 
@@ -253,15 +267,15 @@
                 <div class="text-xs space-y-0.5">
                     <p class="font-bold flex items-center gap-1.5">
                         <i data-lucide="key-round" class="w-3.5 h-3.5" style="color: var(--accent);"></i>
-                        <span>Prywatny klucz Gemini AI (opcjonalnie dla głębokiej analizy AI i Trenera):</span>
+                        <span>Prywatny klucz Gemini AI (opcjonalnie):</span>
                     </p>
                     <p id="api-key-status-text" style="color: var(--text-secondary);" class="text-[11px]">
-                        Zapisywany wyłącznie na Twoim prywatnym koncie (nikt inny nie zużywa Twoich tokenów).
+                        Zapisywany wyłącznie na Twoim prywatnym koncie.
                     </p>
                 </div>
                 <div class="flex items-center gap-2">
-                    <input type="password" id="gemini-api-key-input" placeholder="Wklej klucz AIzaSy..." style="background-color: var(--bg-surface); border-color: var(--border-color);" class="px-3 py-2 rounded-xl border text-xs w-44 sm:w-56 focus:outline-none">
-                    <button type="button" id="save-api-key-btn" style="background-color: var(--accent); color: #fff;" class="px-3.5 py-2 rounded-xl text-xs font-bold shrink-0">Zapisz</button>
+                    <input type="password" id="gemini-api-key-input" placeholder="Wklej klucz AIzaSy..." style="background-color: var(--bg-surface); border-color: var(--border-color);" class="px-3 py-2.5 rounded-xl border text-xs flex-1 sm:w-56 focus:outline-none">
+                    <button type="button" id="save-api-key-btn" style="background-color: var(--accent); color: #fff;" class="px-4 py-2.5 rounded-xl text-xs font-bold shrink-0">Zapisz</button>
                 </div>
             </div>
         </div>
@@ -272,33 +286,37 @@
 
         <!-- LEWA KOLUMNA: CZYTNIK KSIĄŻKI -->
         <section id="reader-section" class="lg:col-span-7 xl:col-span-8 flex flex-col gap-3">
+            <!-- Pasek nawigacji stron i akcji na stronie -->
             <div style="background-color: var(--bg-surface); border-color: var(--border-color);" class="p-2.5 sm:p-3 rounded-2xl border flex flex-wrap items-center justify-between gap-2 shadow-sm">
                 <div class="flex items-center gap-1.5">
-                    <button type="button" id="prev-page-btn" style="background-color: var(--bg-elevated);" class="touch-target px-3 rounded-xl text-xs font-bold disabled:opacity-40">‹ Poprzednia</button>
-                    <div class="flex items-center gap-1.5 text-xs font-semibold px-1">
-                        <span>Strona</span>
-                        <input type="number" id="page-number-input" min="1" value="1" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="w-12 text-center py-1.5 rounded-lg border font-bold focus:outline-none">
+                    <button type="button" id="prev-page-btn" style="background-color: var(--bg-elevated);" class="touch-target px-3 rounded-xl text-xs font-bold disabled:opacity-40">‹ Poprz.</button>
+                    <div class="flex items-center gap-1 text-xs font-semibold px-1">
+                        <input type="number" id="page-number-input" min="1" value="1" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="w-11 text-center py-1.5 rounded-lg border font-bold focus:outline-none">
                         <span>/ <span id="total-pages-display">1</span></span>
                     </div>
-                    <button type="button" id="next-page-btn" style="background-color: var(--bg-elevated);" class="touch-target px-3 rounded-xl text-xs font-bold disabled:opacity-40">Następna ›</button>
+                    <button type="button" id="next-page-btn" style="background-color: var(--bg-elevated);" class="touch-target px-3 rounded-xl text-xs font-bold disabled:opacity-40">Nast. ›</button>
                 </div>
 
                 <div class="flex items-center gap-1.5">
-                    <button type="button" id="read-page-tts-btn" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="touch-target px-3 rounded-xl border text-xs font-semibold gap-1.5 hover:opacity-85 transition">
-                        <i data-lucide="volume-2" class="w-4 h-4" style="color: var(--accent);"></i>
-                        <span>Czytaj stronę</span>
+                    <button type="button" id="mobile-search-trigger" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="md:hidden touch-target px-2.5 rounded-xl border text-xs font-semibold" title="Szukaj w książce">
+                        <i data-lucide="search" class="w-4 h-4" style="color: var(--accent);"></i>
                     </button>
-                    <button type="button" id="translate-page-btn" style="background-color: var(--accent); color: #fff;" class="touch-target px-3 rounded-xl text-xs font-bold gap-1.5 hover:opacity-90 transition">
+                    <button type="button" id="read-page-tts-btn" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="touch-target px-3 rounded-xl border text-xs font-semibold gap-1.5 transition">
+                        <i data-lucide="volume-2" class="w-4 h-4" style="color: var(--accent);"></i>
+                        <span>Czytaj</span>
+                    </button>
+                    <button type="button" id="translate-page-btn" style="background-color: var(--accent); color: #fff;" class="touch-target px-3 rounded-xl text-xs font-bold gap-1.5 transition">
                         <i data-lucide="languages" class="w-4 h-4"></i>
                         <span>Tłumacz stronę</span>
                     </button>
                 </div>
             </div>
 
+            <!-- Pasek podpowiedzi + przycisk zaznaczania zakresu słów -->
             <div style="background-color: var(--accent-soft); border-color: var(--border-color); color: var(--accent);" class="px-3.5 py-2 rounded-xl border text-xs font-medium flex flex-wrap items-center justify-between gap-2">
-                <span>👆 Dotknij słowo, aby przetłumaczyć. Chcesz zaznaczyć kilka słów? Dotknij pierwszego, kliknij <strong>„+ Zaznacz zakres”</strong> i dotknij ostatniego.</span>
+                <span>👆 Dotknij słowo, aby przetłumaczyć.</span>
                 <div class="flex items-center gap-2 shrink-0">
-                    <button type="button" id="range-select-btn" style="background-color: var(--bg-surface); border-color: var(--accent); color: var(--accent);" class="px-2.5 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1 shadow-xs transition">
+                    <button type="button" id="range-select-btn" style="background-color: var(--bg-surface); border-color: var(--accent); color: var(--accent);" class="px-3 py-1.5 rounded-lg border text-[11px] font-bold flex items-center gap-1">
                         <i data-lucide="text-select" class="w-3.5 h-3.5"></i>
                         <span>+ Zaznacz zakres</span>
                     </button>
@@ -306,60 +324,60 @@
                 </div>
             </div>
 
+            <!-- Ramka tłumaczenia całej strony -->
             <div id="full-page-translation-box" style="background-color: var(--bg-surface); border-color: var(--accent);" class="hidden p-4 sm:p-6 rounded-3xl border shadow-md space-y-3 animate-fade-up">
                 <div class="flex items-center justify-between">
                     <span style="color: var(--accent);" class="text-xs font-bold uppercase tracking-wider">Tłumaczenie całej strony (PL)</span>
-                    <button type="button" id="close-page-translation" style="background-color: var(--bg-elevated);" class="px-2.5 py-1 rounded-lg text-xs font-bold">✕ Zamknij</button>
+                    <button type="button" id="close-page-translation" style="background-color: var(--bg-elevated);" class="px-3 py-1.5 rounded-lg text-xs font-bold">✕ Zamknij</button>
                 </div>
                 <div id="full-page-translation-text" class="text-sm leading-relaxed space-y-3 opacity-95"></div>
             </div>
 
-            <div style="background-color: var(--bg-surface); border-color: var(--border-color);" class="relative p-5 sm:p-8 md:p-10 rounded-3xl border shadow-sm min-h-[55vh]">
-                <div id="reader-loading" class="hidden absolute inset-0 bg-black/50 backdrop-blur-xs rounded-3xl flex flex-col items-center justify-center gap-2 z-10">
+            <!-- Strona książki -->
+            <div style="background-color: var(--bg-surface); border-color: var(--border-color);" class="relative p-5 sm:p-8 md:p-10 rounded-3xl border shadow-sm min-h-[50vh]">
+                <div id="reader-loading" class="hidden absolute inset-0 bg-black/60 backdrop-blur-xs rounded-3xl flex flex-col items-center justify-center gap-2 z-10">
                     <div class="w-8 h-8 border-2 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
-                    <p class="text-xs font-bold text-white">Wczytuję dokument...</p>
+                    <p id="reader-loading-text" class="text-xs font-bold text-white">Wczytuję książkę...</p>
                 </div>
                 <article id="reader-content" class="reader-typography"></article>
             </div>
 
+            <!-- Dolne przyciski zmiany strony -->
             <div class="flex items-center justify-between gap-2 pt-1">
-                <button type="button" id="bottom-prev-btn" style="background-color: var(--bg-surface); border-color: var(--border-color);" class="touch-target px-4 rounded-xl border text-xs font-bold">‹ Poprzednia strona</button>
-                <button type="button" id="bottom-next-btn" style="background-color: var(--bg-surface); border-color: var(--border-color);" class="touch-target px-4 rounded-xl border text-xs font-bold">Następna strona ›</button>
+                <button type="button" id="bottom-prev-btn" style="background-color: var(--bg-surface); border-color: var(--border-color);" class="touch-target px-4 rounded-xl border text-xs font-bold">‹ Poprzednia</button>
+                <button type="button" id="bottom-next-btn" style="background-color: var(--bg-surface); border-color: var(--border-color);" class="touch-target px-4 rounded-xl border text-xs font-bold">Następna ›</button>
             </div>
         </section>
 
-        <!-- PRAWA KOLUMNA / WYSUWANY PANEL MOBILNY: TUTOR JĘZYKOWY AI -->
-        <aside id="tutor-panel" style="background-color: var(--bg-surface); border-color: var(--border-color);" class="fixed inset-x-0 bottom-0 z-40 translate-y-full transition-transform duration-300 lg:translate-y-0 lg:sticky lg:top-20 lg:col-span-5 xl:col-span-4 rounded-t-3xl lg:rounded-3xl border shadow-2xl lg:shadow-sm p-4 sm:p-5 max-h-[82vh] overflow-y-auto">
-            <div class="flex items-center justify-between pb-3 mb-3 border-b" style="border-color: var(--border-color);">
+        <!-- PRAWA KOLUMNA / KOMPAKTOWA DOLNA KARTA NA IPHONIE (NIE ZASŁANIA CAŁEJ STRONY!) -->
+        <aside id="tutor-panel" style="background-color: var(--bg-surface); border-color: var(--accent);" class="fixed inset-x-0 bottom-16 z-40 translate-y-[120%] transition-transform duration-250 lg:translate-y-0 lg:sticky lg:top-20 lg:col-span-5 xl:col-span-4 rounded-t-3xl lg:rounded-3xl border-t-2 lg:border shadow-2xl lg:shadow-sm p-3.5 sm:p-5 max-h-[43vh] lg:max-h-[82vh] overflow-y-auto">
+            <div class="flex items-center justify-between pb-2.5 mb-2.5 border-b" style="border-color: var(--border-color);">
                 <div class="flex items-center gap-2">
-                    <div style="background-color: var(--accent-soft); color: var(--accent);" class="w-8 h-8 rounded-xl flex items-center justify-center">
+                    <div style="background-color: var(--accent-soft); color: var(--accent);" class="w-7 h-7 rounded-xl flex items-center justify-center">
                         <i data-lucide="sparkles" class="w-4 h-4"></i>
                     </div>
                     <div>
-                        <h2 class="text-sm font-bold">Tutor Językowy AI</h2>
-                        <p id="tutor-lang-subtitle" style="color: var(--text-secondary);" class="text-[11px]">Kontekstowe wyjaśnienie • Norweski → Polski</p>
+                        <h2 class="text-xs sm:text-sm font-bold">Tutor Językowy</h2>
+                        <p id="tutor-lang-subtitle" style="color: var(--text-secondary);" class="text-[10px] sm:text-[11px]">Norweski → Polski</p>
                     </div>
                 </div>
-                <button type="button" id="close-tutor-mobile" style="background-color: var(--bg-elevated);" class="lg:hidden touch-target rounded-xl text-xs font-bold">✕</button>
+                <button type="button" id="close-tutor-mobile" style="background-color: var(--bg-elevated);" class="lg:hidden px-3 py-1.5 rounded-xl text-xs font-bold">✕ Ukryj</button>
             </div>
 
-            <div id="tutor-empty-state" class="py-10 text-center space-y-2">
-                <div style="background-color: var(--bg-elevated); color: var(--accent);" class="w-11 h-11 rounded-2xl mx-auto flex items-center justify-center">
-                    <i data-lucide="mouse-pointer-click" class="w-5 h-5"></i>
-                </div>
+            <div id="tutor-empty-state" class="py-6 text-center space-y-2">
                 <p class="text-xs font-bold">Dotknij dowolne słowo w tekście</p>
                 <p style="color: var(--text-secondary);" class="text-[11px] max-w-xs mx-auto leading-relaxed">
-                    Najpierw zobaczysz szybkie tłumaczenie samego słowa, a jednym kliknięciem możesz też przetłumaczyć całe zdanie lub odpalić pełną analizę AI z przykładami.
+                    Zobaczysz tutaj tłumaczenie słowa bez zasłaniania reszty strony.
                 </p>
             </div>
 
-            <div id="tutor-loader" class="hidden py-12 text-center space-y-3">
-                <div class="w-7 h-7 border-2 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
-                <p id="tutor-loader-text" class="text-xs font-semibold">Tłumaczę słowo...</p>
+            <div id="tutor-loader" class="hidden py-6 text-center space-y-2">
+                <div class="w-6 h-6 border-2 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+                <p id="tutor-loader-text" class="text-xs font-semibold">Tłumaczę...</p>
             </div>
 
-            <div id="tutor-result" class="hidden space-y-3.5 animate-fade-up">
-                <div style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="p-3.5 rounded-2xl border space-y-2">
+            <div id="tutor-result" class="hidden space-y-3 animate-fade-up">
+                <div style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="p-3 rounded-2xl border space-y-1.5">
                     <div class="flex items-center justify-between gap-2">
                         <span id="ai-pos-tag" style="background-color: var(--accent-soft); color: var(--accent);" class="px-2 py-0.5 rounded-full text-[10px] font-bold">Słowo</span>
                         <div class="flex items-center gap-1.5">
@@ -372,28 +390,30 @@
                             </button>
                         </div>
                     </div>
-                    <div>
-                        <h3 id="ai-source-word" class="text-lg font-bold leading-snug"></h3>
-                        <p id="ai-base-form" style="color: var(--text-secondary);" class="text-[11px] mt-0.5"></p>
+                    <div class="flex flex-wrap items-baseline justify-between gap-2">
+                        <div>
+                            <h3 id="ai-source-word" class="text-base sm:text-lg font-bold leading-snug"></h3>
+                            <p id="ai-base-form" style="color: var(--text-secondary);" class="text-[11px]"></p>
+                        </div>
+                        <p id="ai-translation" style="color: var(--accent);" class="text-base font-bold"></p>
                     </div>
-                    <p id="ai-translation" style="color: var(--accent);" class="text-base font-bold pt-1"></p>
                 </div>
 
                 <div class="grid grid-cols-2 gap-2">
-                    <button type="button" id="ai-translate-sentence-btn" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="py-2.5 px-3 rounded-xl border text-xs font-bold hover:opacity-85 transition flex items-center justify-center gap-1.5">
+                    <button type="button" id="ai-translate-sentence-btn" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5">
                         <i data-lucide="align-left" class="w-3.5 h-3.5" style="color: var(--accent);"></i>
                         <span>Całe zdanie</span>
                     </button>
-                    <button type="button" id="ai-deep-explain-btn" style="background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent);" class="py-2.5 px-3 rounded-xl border text-xs font-bold hover:opacity-85 transition flex items-center justify-center gap-1.5">
+                    <button type="button" id="ai-deep-explain-btn" style="background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent);" class="py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5">
                         <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
                         <span>Wyjaśnij z AI</span>
                     </button>
                 </div>
 
-                <div style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="p-3.5 rounded-2xl border space-y-1.5">
+                <div style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="p-3 rounded-2xl border space-y-1">
                     <div class="flex items-center justify-between">
                         <span style="color: var(--text-secondary);" class="text-[10px] font-bold uppercase tracking-wider">Zdanie w książce</span>
-                        <button type="button" id="ai-speak-sentence-btn" class="p-1 rounded-lg hover:opacity-80" title="Odsłuchaj zdanie">
+                        <button type="button" id="ai-speak-sentence-btn" class="p-1 rounded-lg">
                             <i data-lucide="volume-2" class="w-3.5 h-3.5" style="color: var(--accent);"></i>
                         </button>
                     </div>
@@ -401,21 +421,21 @@
                     <p id="ai-sentence-translation" style="color: var(--accent);" class="hidden text-xs font-semibold pt-1 border-t border-white/10"></p>
                 </div>
 
-                <div style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="p-3.5 rounded-2xl border space-y-1">
-                    <span style="color: var(--text-secondary);" class="text-[10px] font-bold uppercase tracking-wider">Wskazówka i budowa słowa</span>
+                <div style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="p-3 rounded-2xl border space-y-1">
+                    <span style="color: var(--text-secondary);" class="text-[10px] font-bold uppercase tracking-wider">Wskazówka</span>
                     <p id="ai-grammar-note" class="text-xs leading-relaxed"></p>
                 </div>
 
-                <div class="space-y-2">
-                    <span style="color: var(--text-secondary);" class="text-[10px] font-bold uppercase tracking-wider block">Przykładowe zdania z życia</span>
-                    <div id="ai-examples-list" class="space-y-2"></div>
+                <div class="space-y-1.5">
+                    <span style="color: var(--text-secondary);" class="text-[10px] font-bold uppercase tracking-wider block">Przykłady użycia</span>
+                    <div id="ai-examples-list" class="space-y-1.5"></div>
                 </div>
             </div>
         </aside>
     </main>
 
     <!-- PŁYWAJĄCY PASEK AKCJI PO ZAZNACZENIU FRAGMENTU TEKSTU -->
-    <div id="selection-action-bar" class="hidden fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 p-2.5 rounded-2xl bg-neutral-900/95 backdrop-blur-md text-white border border-amber-500/50 shadow-2xl animate-fade-up max-w-[94vw]">
+    <div id="selection-action-bar" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 p-2 rounded-2xl bg-neutral-900/95 backdrop-blur-md text-white border border-amber-500/50 shadow-2xl animate-fade-up max-w-[94vw]">
         <button type="button" id="translate-selection-btn" style="background-color: var(--accent);" class="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap">
             <i data-lucide="languages" class="w-4 h-4"></i>
             <span>Przetłumacz zaznaczenie</span>
@@ -424,27 +444,24 @@
             <i data-lucide="volume-2" class="w-4 h-4"></i>
             <span>Czytaj</span>
         </button>
-        <button type="button" id="clear-selection-btn" class="px-2.5 py-2 rounded-xl bg-white/10 text-xs font-bold shrink-0" title="Anuluj zaznaczenie">✕</button>
+        <button type="button" id="clear-selection-btn" class="px-2.5 py-2 rounded-xl bg-white/10 text-xs font-bold shrink-0">✕</button>
     </div>
 
     <!-- MODAL SŁOWNICZKA I FISZEK -->
     <div id="vocab-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-        <div style="background-color: var(--bg-surface); border-color: var(--border-color);" class="w-full max-w-2xl rounded-3xl border shadow-2xl overflow-hidden flex flex-col max-h-[88vh] animate-fade-up">
+        <div style="background-color: var(--bg-surface); border-color: var(--border-color);" class="w-full max-w-2xl rounded-3xl border shadow-2xl overflow-hidden flex flex-col max-h-[86vh] animate-fade-up">
             <div style="border-color: var(--border-color);" class="px-4 sm:px-6 py-3.5 border-b flex items-center justify-between">
                 <div class="flex items-center gap-2">
                     <i data-lucide="bookmark" class="w-5 h-5" style="color: var(--accent);"></i>
-                    <h2 class="text-base font-bold">Twój Słowniczek i Fiszki</h2>
+                    <h2 class="text-base font-bold">Słowniczek i Fiszki</h2>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button type="button" id="export-vocab-btn" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="px-3 py-1.5 rounded-xl border text-xs font-bold">Eksport CSV</button>
+                    <button type="button" id="export-vocab-btn" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="px-3 py-1.5 rounded-xl border text-xs font-bold">CSV</button>
                     <button type="button" id="close-vocab-modal" style="background-color: var(--bg-elevated);" class="touch-target rounded-xl text-xs font-bold">✕</button>
                 </div>
             </div>
             <div style="border-color: var(--border-color); background-color: var(--bg-elevated);" class="px-4 sm:px-6 py-2.5 border-b flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2 text-xs">
-                    <i data-lucide="book-marked" class="w-4 h-4" style="color: var(--accent);"></i>
-                    <span style="color: var(--text-secondary);" class="font-semibold">Książka:</span>
-                </div>
+                <span style="color: var(--text-secondary);" class="text-xs font-semibold">Książka:</span>
                 <select id="vocab-book-filter" style="background-color: var(--bg-surface); border-color: var(--border-color);" class="flex-1 min-w-[180px] max-w-md px-3 py-1.5 rounded-xl border text-xs font-bold focus:outline-none">
                     <option value="__CURRENT__">Aktualna książka</option>
                     <option value="__ALL__">Wszystkie książki</option>
@@ -459,7 +476,7 @@
                     <div id="vocab-items-container" class="space-y-2.5"></div>
                 </div>
                 <div id="flashcards-view" class="hidden space-y-4">
-                    <div id="flashcard-card" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="p-6 sm:p-8 rounded-3xl border text-center cursor-pointer min-h-[220px] flex flex-col items-center justify-center gap-3">
+                    <div id="flashcard-card" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="p-6 sm:p-8 rounded-3xl border text-center cursor-pointer min-h-[210px] flex flex-col items-center justify-center gap-3">
                         <span id="fc-lang-badge" style="background-color: var(--accent-soft); color: var(--accent);" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold">Norweski</span>
                         <h3 id="fc-front" class="text-2xl font-bold"></h3>
                         <p id="fc-context" style="color: var(--text-secondary);" class="text-xs italic max-w-md"></p>
@@ -484,46 +501,71 @@
         </div>
     </div>
 
-    <!-- MODAL BIBLIOTEKI ONLINE -->
+    <!-- MODAL BIBLIOTEKI ONLINE (SZYBKIE KSIĄŻKI + WGRYWANIE PLIKÓW) -->
     <div id="library-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-        <div style="background-color: var(--bg-surface); border-color: var(--border-color);" class="w-full max-w-2xl rounded-3xl border shadow-2xl overflow-hidden flex flex-col max-h-[88vh] animate-fade-up">
+        <div style="background-color: var(--bg-surface); border-color: var(--border-color);" class="w-full max-w-2xl rounded-3xl border shadow-2xl overflow-hidden flex flex-col max-h-[86vh] animate-fade-up">
             <div style="border-color: var(--border-color);" class="px-4 sm:px-6 py-3.5 border-b flex items-center justify-between">
                 <div class="flex items-center gap-2">
                     <i data-lucide="globe" class="w-5 h-5" style="color: var(--accent);"></i>
-                    <h2 class="text-base font-bold">Biblioteka Online i Własny Tekst</h2>
+                    <h2 class="text-base font-bold">Biblioteka i Pliki</h2>
                 </div>
                 <button type="button" id="close-library-modal" style="background-color: var(--bg-elevated);" class="touch-target rounded-xl text-xs font-bold">✕</button>
             </div>
-            <div style="border-color: var(--border-color);" class="px-4 sm:px-6 pt-3 border-b flex gap-4 text-xs font-bold">
-                <button type="button" id="tab-lib-books" style="border-color: var(--accent); color: var(--accent);" class="pb-2.5 border-b-2">Darmowe książki</button>
-                <button type="button" id="tab-lib-url" style="color: var(--text-secondary);" class="pb-2.5 border-b-2 border-transparent">Artykuł z linku</button>
-                <button type="button" id="tab-lib-paste" style="color: var(--text-secondary);" class="pb-2.5 border-b-2 border-transparent">Wklej tekst</button>
+            <div style="border-color: var(--border-color);" class="px-4 sm:px-6 pt-3 border-b flex gap-4 text-xs font-bold overflow-x-auto">
+                <button type="button" id="tab-lib-books" style="border-color: var(--accent); color: var(--accent);" class="pb-2.5 border-b-2 whitespace-nowrap">Darmowe książki</button>
+                <button type="button" id="tab-lib-file" style="color: var(--text-secondary);" class="pb-2.5 border-b-2 border-transparent whitespace-nowrap">Wgraj PDF / EPUB</button>
+                <button type="button" id="tab-lib-paste" style="color: var(--text-secondary);" class="pb-2.5 border-b-2 border-transparent whitespace-nowrap">Wklej tekst / Link</button>
             </div>
             <div class="p-4 sm:p-6 overflow-y-auto flex-1">
                 <div id="lib-books-view" class="space-y-3">
-                    <div class="flex flex-col sm:flex-row gap-2">
-                        <select id="gutendex-lang-select" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="px-3 py-2.5 rounded-xl border text-xs font-semibold">
-                            <option value="no">Norweski</option>
-                            <option value="en">Angielski</option>
-                            <option value="es">Hiszpański</option>
-                            <option value="de">Niemiecki</option>
-                        </select>
-                        <input type="text" id="gutendex-search-input" placeholder="Tytuł lub autor (np. Ibsen, Hamsun)..." style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="flex-1 px-3.5 py-2.5 rounded-xl border text-xs focus:outline-none">
-                        <button type="button" id="gutendex-search-btn" style="background-color: var(--accent); color: #fff;" class="px-4 py-2.5 rounded-xl text-xs font-bold">Szukaj</button>
+                    <!-- Natychmiastowe lektury startowe (otwierają się w 0.1s bez czekania na sieć) -->
+                    <div class="space-y-1.5">
+                        <p style="color: var(--text-secondary);" class="text-[11px] font-bold uppercase tracking-wider">Błyskawiczne opowiadania startowe (1 kliknięcie):</p>
+                        <div id="instant-books-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                    </div>
+
+                    <div class="pt-2 border-t" style="border-color: var(--border-color);">
+                        <p style="color: var(--text-secondary);" class="text-[11px] font-bold uppercase tracking-wider mb-2">Szukaj w katalogu Project Gutenberg:</p>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <select id="gutendex-lang-select" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="px-3 py-2.5 rounded-xl border text-xs font-semibold">
+                                <option value="no">Norweski</option>
+                                <option value="en">Angielski</option>
+                                <option value="es">Hiszpański</option>
+                                <option value="de">Niemiecki</option>
+                            </select>
+                            <input type="text" id="gutendex-search-input" placeholder="Tytuł lub autor (np. Ibsen, Hamsun, Doyle)..." style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="flex-1 px-3.5 py-2.5 rounded-xl border text-xs focus:outline-none">
+                            <button type="button" id="gutendex-search-btn" style="background-color: var(--accent); color: #fff;" class="px-4 py-2.5 rounded-xl text-xs font-bold">Szukaj</button>
+                        </div>
                     </div>
                     <div id="gutendex-results" class="space-y-2"></div>
                 </div>
-                <div id="lib-url-view" class="hidden space-y-3">
-                    <p style="color: var(--text-secondary);" class="text-xs">Wklej link do artykułu (np. NRK, BBC, Wikipedia), aby otworzyć go jako interaktywną książkę:</p>
-                    <div class="flex gap-2">
-                        <input type="url" id="article-url-input" placeholder="https://..." style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="flex-1 px-3.5 py-2.5 rounded-xl border text-xs focus:outline-none">
-                        <button type="button" id="fetch-url-btn" style="background-color: var(--accent); color: #fff;" class="px-4 py-2.5 rounded-xl text-xs font-bold">Pobierz</button>
+
+                <div id="lib-file-view" class="hidden space-y-4 py-4 text-center">
+                    <div style="background-color: var(--bg-elevated); border-color: var(--accent);" class="p-6 rounded-3xl border-2 border-dashed space-y-3">
+                        <i data-lucide="file-up" class="w-10 h-10 mx-auto" style="color: var(--accent);"></i>
+                        <p class="text-sm font-bold">Wybierz książkę z pamięci telefonu lub komputera</p>
+                        <p style="color: var(--text-secondary);" class="text-xs">Obsługiwane formaty: <strong>PDF, EPUB, TXT</strong> (Pliki z iCloud / Dysku Google działają od razu).</p>
+                        <label for="file-upload-input" style="background-color: var(--accent); color: #fff;" class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl text-xs font-bold cursor-pointer shadow-md">
+                            <i data-lucide="folder-open" class="w-4 h-4"></i>
+                            <span>Wybierz plik z urządzenia</span>
+                        </label>
                     </div>
                 </div>
+
                 <div id="lib-paste-view" class="hidden space-y-3">
-                    <input type="text" id="paste-title-input" placeholder="Tytuł tekstu..." style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="w-full px-3.5 py-2.5 rounded-xl border text-xs focus:outline-none">
-                    <textarea id="paste-content-input" rows="7" placeholder="Wklej tutaj dowolny artykuł, dialog lub rozdział książki..." style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="w-full p-3.5 rounded-xl border text-xs focus:outline-none"></textarea>
-                    <button type="button" id="load-pasted-text-btn" style="background-color: var(--accent); color: #fff;" class="w-full py-2.5 rounded-xl text-xs font-bold">Otwórz w czytniku</button>
+                    <div class="space-y-2">
+                        <label class="text-xs font-bold">Pobierz artykuł z linku URL:</label>
+                        <div class="flex gap-2">
+                            <input type="url" id="article-url-input" placeholder="https://..." style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="flex-1 px-3.5 py-2.5 rounded-xl border text-xs focus:outline-none">
+                            <button type="button" id="fetch-url-btn" style="background-color: var(--accent); color: #fff;" class="px-4 py-2.5 rounded-xl text-xs font-bold">Pobierz</button>
+                        </div>
+                    </div>
+                    <div class="pt-3 border-t space-y-2" style="border-color: var(--border-color);">
+                        <label class="text-xs font-bold">Lub wklej własny tekst:</label>
+                        <input type="text" id="paste-title-input" placeholder="Tytuł tekstu..." style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="w-full px-3.5 py-2.5 rounded-xl border text-xs focus:outline-none">
+                        <textarea id="paste-content-input" rows="5" placeholder="Wklej tutaj dowolny artykuł, dialog lub rozdział książki..." style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="w-full p-3.5 rounded-xl border text-xs focus:outline-none"></textarea>
+                        <button type="button" id="load-pasted-text-btn" style="background-color: var(--accent); color: #fff;" class="w-full py-2.5 rounded-xl text-xs font-bold">Otwórz w czytniku</button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -535,7 +577,7 @@
             <div style="border-color: var(--border-color);" class="px-4 sm:px-6 py-3.5 border-b flex items-center justify-between">
                 <div class="flex items-center gap-2">
                     <i data-lucide="search" class="w-5 h-5" style="color: var(--accent);"></i>
-                    <h2 class="text-base font-bold">Szukaj fragmentu w książce</h2>
+                    <h2 class="text-base font-bold">Szukaj w książce</h2>
                 </div>
                 <button type="button" id="close-search-modal" style="background-color: var(--bg-elevated);" class="touch-target rounded-xl text-xs font-bold">✕</button>
             </div>
@@ -551,13 +593,13 @@
 
     <!-- MODAL TRENERA JĘZYKOWEGO AI -->
     <div id="trainer-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-        <div style="background-color: var(--bg-surface); border-color: var(--border-color);" class="w-full max-w-2xl rounded-3xl border shadow-2xl overflow-hidden flex flex-col max-h-[88vh] animate-fade-up">
+        <div style="background-color: var(--bg-surface); border-color: var(--border-color);" class="w-full max-w-2xl rounded-3xl border shadow-2xl overflow-hidden flex flex-col max-h-[86vh] animate-fade-up">
             <div style="border-color: var(--border-color);" class="px-4 sm:px-6 py-3.5 border-b flex items-center justify-between">
                 <div class="flex items-center gap-2">
                     <i data-lucide="graduation-cap" class="w-5 h-5" style="color: var(--accent);"></i>
                     <div>
                         <h2 class="text-base font-bold">Trener Językowy AI</h2>
-                        <p id="trainer-lang-subtitle" style="color: var(--text-secondary);" class="text-[11px]">Potoczne zwroty, rozmowy, gramatyka i czasy • Norweski</p>
+                        <p id="trainer-lang-subtitle" style="color: var(--text-secondary);" class="text-[11px]">Potoczne zwroty, rozmowy, gramatyka i czasy</p>
                     </div>
                 </div>
                 <button type="button" id="close-trainer-modal" style="background-color: var(--bg-elevated);" class="touch-target rounded-xl text-xs font-bold">✕</button>
@@ -566,47 +608,41 @@
             <div style="border-color: var(--border-color);" class="px-4 sm:px-6 pt-3 border-b flex gap-4 text-xs font-bold overflow-x-auto">
                 <button type="button" id="tab-tr-phrases" style="border-color: var(--accent); color: var(--accent);" class="pb-2.5 border-b-2 whitespace-nowrap">Potoczne zwroty</button>
                 <button type="button" id="tab-tr-grammar" style="color: var(--text-secondary);" class="pb-2.5 border-b-2 border-transparent whitespace-nowrap">Gramatyka i czasy</button>
-                <button type="button" id="tab-tr-chat" style="color: var(--text-secondary);" class="pb-2.5 border-b-2 border-transparent whitespace-nowrap">Symulator rozmowy AI</button>
+                <button type="button" id="tab-tr-chat" style="color: var(--text-secondary);" class="pb-2.5 border-b-2 border-transparent whitespace-nowrap">Symulator rozmowy</button>
             </div>
 
             <div class="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4">
-                <!-- ZAKŁADKA 1: POTOCZNE ZDANIA I WYRAŻENIA ZE WPISANEGO SŁOWA -->
                 <div id="tr-phrases-view" class="space-y-3">
-                    <p style="color: var(--text-secondary);" class="text-xs">Wpisz dowolne słowo (po polsku lub w języku obcym, np. <em>gå</em>, <em>tid</em>, <em>zgubić się</em>), a Trener ułoży 6 naturalnych, codziennych zdań i wyrażeń potocznych z tym słowem:</p>
+                    <p style="color: var(--text-secondary);" class="text-xs">Wpisz dowolne słowo (po polsku lub w języku obcym, np. <em>gå</em>, <em>tid</em>, <em>zgubić się</em>), a Trener ułoży 6 naturalnych, codziennych zdań:</p>
                     <div class="flex gap-2">
                         <input type="text" id="tr-word-input" placeholder="Np. gå, tid, reise, zgubić się..." style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="flex-1 px-3.5 py-2.5 rounded-xl border text-xs focus:outline-none">
-                        <button type="button" id="tr-generate-phrases-btn" style="background-color: var(--accent); color: #fff;" class="px-4 py-2.5 rounded-xl text-xs font-bold shrink-0">Generuj zwroty</button>
+                        <button type="button" id="tr-generate-phrases-btn" style="background-color: var(--accent); color: #fff;" class="px-4 py-2.5 rounded-xl text-xs font-bold shrink-0">Generuj</button>
                     </div>
                     <div class="flex flex-wrap gap-1.5">
-                        <button type="button" data-quick-word="gå" style="background-color: var(--bg-elevated);" class="tr-quick-word px-2.5 py-1 rounded-lg text-[11px] font-semibold">gå (iść)</button>
-                        <button type="button" data-quick-word="tid" style="background-color: var(--bg-elevated);" class="tr-quick-word px-2.5 py-1 rounded-lg text-[11px] font-semibold">tid (czas)</button>
-                        <button type="button" data-quick-word="bli" style="background-color: var(--bg-elevated);" class="tr-quick-word px-2.5 py-1 rounded-lg text-[11px] font-semibold">bli (zostać / stać się)</button>
-                        <button type="button" data-quick-word="gå seg vill" style="background-color: var(--bg-elevated);" class="tr-quick-word px-2.5 py-1 rounded-lg text-[11px] font-semibold">gå seg vill (zgubić się)</button>
+                        <button type="button" data-quick-word="gå" style="background-color: var(--bg-elevated);" class="tr-quick-word px-2.5 py-1.5 rounded-lg text-[11px] font-semibold">gå (iść)</button>
+                        <button type="button" data-quick-word="tid" style="background-color: var(--bg-elevated);" class="tr-quick-word px-2.5 py-1.5 rounded-lg text-[11px] font-semibold">tid (czas)</button>
+                        <button type="button" data-quick-word="bli" style="background-color: var(--bg-elevated);" class="tr-quick-word px-2.5 py-1.5 rounded-lg text-[11px] font-semibold">bli (zostać)</button>
+                        <button type="button" data-quick-word="gå seg vill" style="background-color: var(--bg-elevated);" class="tr-quick-word px-2.5 py-1.5 rounded-lg text-[11px] font-semibold">gå seg vill (zgubić się)</button>
                     </div>
                     <div id="tr-phrases-results" class="space-y-2.5 pt-1"></div>
                 </div>
 
-                <!-- ZAKŁADKA 2: SZYBKA GRAMATYKA I CZASY -->
                 <div id="tr-grammar-view" class="hidden space-y-3">
-                    <p style="color: var(--text-secondary);" class="text-xs">Wybierz temat z gramatyki lub czasów, aby dostać zwięzłe wyjaśnienie po polsku z praktycznymi przykładami:</p>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <button type="button" data-grammar-topic="Czas teraźniejszy (Presens) — budowa, końcówki i wyjątki" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="tr-grammar-topic-btn p-3 rounded-xl border text-left text-xs font-bold hover:opacity-85 transition">⏱️ Czas teraźniejszy (Presens)</button>
-                        <button type="button" data-grammar-topic="Czas przeszły prosty (Preteritum) — kiedy używać i odmiana" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="tr-grammar-topic-btn p-3 rounded-xl border text-left text-xs font-bold hover:opacity-85 transition">⏪ Czas przeszły (Preteritum)</button>
-                        <button type="button" data-grammar-topic="Czas przeszły złożony (Perfektum: har + partisipp)" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="tr-grammar-topic-btn p-3 rounded-xl border text-left text-xs font-bold hover:opacity-85 transition">✅ Czas przeszły złożony (Perfektum)</button>
-                        <button type="button" data-grammar-topic="Czas przyszły (Futurum: skal, vil, kommer til å)" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="tr-grammar-topic-btn p-3 rounded-xl border text-left text-xs font-bold hover:opacity-85 transition">⏩ Czas przyszły (Futurum)</button>
-                        <button type="button" data-grammar-topic="Szyk zdania V2 (czasownik zawsze na drugim miejscu) i pytania" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="tr-grammar-topic-btn p-3 rounded-xl border text-left text-xs font-bold hover:opacity-85 transition">🔀 Szyk zdania (zasada V2)</button>
-                        <button type="button" data-grammar-topic="Rodzajniki (en / ei / et) oraz forma określona i liczba mnoga rzeczownika" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="tr-grammar-topic-btn p-3 rounded-xl border text-left text-xs font-bold hover:opacity-85 transition">📘 Rodzajniki i odmiana rzeczownika</button>
-                        <button type="button" data-grammar-topic="Najważniejsze przyimki miejsca i czasu (på, i, til, fra, om, for)" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="tr-grammar-topic-btn p-3 rounded-xl border text-left text-xs font-bold hover:opacity-85 transition">📍 Przyimki (på / i / til / om)</button>
-                        <button type="button" data-grammar-topic="Czasowniki modalne (kan, vil, skal, må, bør) w codziennych sytuacjach" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="tr-grammar-topic-btn p-3 rounded-xl border text-left text-xs font-bold hover:opacity-85 transition">🧩 Czasowniki modalne</button>
+                        <button type="button" data-grammar-topic="Czas teraźniejszy (Presens) — budowa, końcówki i wyjątki" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="tr-grammar-topic-btn p-3 rounded-xl border text-left text-xs font-bold">⏱️ Czas teraźniejszy (Presens)</button>
+                        <button type="button" data-grammar-topic="Czas przeszły prosty (Preteritum) — kiedy używać i odmiana" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="tr-grammar-topic-btn p-3 rounded-xl border text-left text-xs font-bold">⏪ Czas przeszły (Preteritum)</button>
+                        <button type="button" data-grammar-topic="Czas przeszły złożony (Perfektum: har + partisipp)" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="tr-grammar-topic-btn p-3 rounded-xl border text-left text-xs font-bold">✅ Czas przeszły złożony (Perfektum)</button>
+                        <button type="button" data-grammar-topic="Czas przyszły (Futurum: skal, vil, kommer til å)" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="tr-grammar-topic-btn p-3 rounded-xl border text-left text-xs font-bold">⏩ Czas przyszły (Futurum)</button>
+                        <button type="button" data-grammar-topic="Szyk zdania V2 (czasownik zawsze na drugim miejscu) i pytania" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="tr-grammar-topic-btn p-3 rounded-xl border text-left text-xs font-bold">🔀 Szyk zdania (zasada V2)</button>
+                        <button type="button" data-grammar-topic="Rodzajniki (en / ei / et) oraz forma określona i liczba mnoga rzeczownika" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="tr-grammar-topic-btn p-3 rounded-xl border text-left text-xs font-bold">📘 Rodzajniki i odmiana rzeczownika</button>
                     </div>
                     <div id="tr-grammar-output" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="hidden p-4 rounded-2xl border text-xs leading-relaxed whitespace-pre-line"></div>
                 </div>
 
-                <!-- ZAKŁADKA 3: SYMULATOR ROZMOWY AI -->
                 <div id="tr-chat-view" class="hidden space-y-3">
-                    <div id="tr-chat-messages" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="p-3.5 rounded-2xl border min-h-[220px] max-h-[320px] overflow-y-auto space-y-2.5 text-xs">
+                    <div id="tr-chat-messages" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="p-3.5 rounded-2xl border min-h-[200px] max-h-[300px] overflow-y-auto space-y-2.5 text-xs">
                         <div class="p-2.5 rounded-xl bg-white/5 leading-relaxed">
-                            Hei! O czym chcesz dzisiaj porozmawiać? Napisz wiadomość w języku obcym lub po polsku, a odpowiem i podpowiem naturalne zwroty.
+                            Hei! O czym chcesz dzisiaj porozmawiać? Napisz wiadomość w języku obcym lub po polsku.
                         </div>
                     </div>
                     <div class="flex gap-2">
@@ -618,23 +654,27 @@
         </div>
     </div>
 
-    <!-- DOLNY PASEK NAWIGACJI MOBILNEJ -->
-    <nav style="background-color: var(--bg-surface); border-color: var(--border-color);" class="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t h-16 px-2 flex items-center justify-around">
-        <button type="button" id="mob-nav-reader" class="flex flex-col items-center justify-center gap-1 text-[10px] font-bold" style="color: var(--accent);">
+    <!-- DOLNY PASEK NAWIGACJI MOBILNEJ (IPHONE / IPAD — DUŻE, WYGODNE IKONY) -->
+    <nav style="background-color: var(--bg-surface); border-color: var(--border-color); padding-bottom: env(safe-area-inset-bottom, 0px);" class="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t h-16 px-1 grid grid-cols-5 items-center">
+        <button type="button" id="mob-nav-reader" class="h-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold" style="color: var(--accent);">
             <i data-lucide="book-open" class="w-5 h-5"></i>
             <span>Czytnik</span>
         </button>
-        <button type="button" id="mob-nav-tutor" class="flex flex-col items-center justify-center gap-1 text-[10px] font-semibold" style="color: var(--text-secondary);">
+        <button type="button" id="mob-nav-tutor" class="h-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold" style="color: var(--text-secondary);">
             <i data-lucide="sparkles" class="w-5 h-5"></i>
-            <span>Tutor AI</span>
+            <span>Tłumacz</span>
         </button>
-        <button type="button" id="mob-nav-vocab" class="flex flex-col items-center justify-center gap-1 text-[10px] font-semibold" style="color: var(--text-secondary);">
+        <button type="button" id="mob-nav-trainer" class="h-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold" style="color: var(--text-secondary);">
+            <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+            <span>Trener</span>
+        </button>
+        <button type="button" id="mob-nav-vocab" class="h-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold relative" style="color: var(--text-secondary);">
             <i data-lucide="bookmark" class="w-5 h-5"></i>
-            <span>Słowniczek</span>
+            <span>Słówka</span>
         </button>
-        <button type="button" id="mob-nav-library" class="flex flex-col items-center justify-center gap-1 text-[10px] font-semibold" style="color: var(--text-secondary);">
+        <button type="button" id="mob-nav-library" class="h-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold" style="color: var(--text-secondary);">
             <i data-lucide="globe" class="w-5 h-5"></i>
-            <span>Biblioteka</span>
+            <span>Książki</span>
         </button>
     </nav>
 
@@ -662,8 +702,7 @@
             saveVocabItem: null,
             deleteVocabItem: null,
             saveUserApiKey: null,
-            saveReadingProgress: null,
-            getReadingProgress: null
+            saveReadingProgress: null
         };
 
         async function initCloudSync() {
@@ -738,9 +777,7 @@
                                     window.applyCloudApiKey(cfgDoc.data().geminiApiKey);
                                 }
                             }
-                        } catch (e) {
-                            console.warn('Config fetch skipped:', e);
-                        }
+                        } catch (e) {}
                     }
                 });
 
@@ -774,7 +811,7 @@
                     }, { merge: true });
                 };
             } catch (err) {
-                console.warn('Tryb lokalny (brak konfiguracji Firebase):', err);
+                console.warn('Tryb lokalny:', err);
             }
         }
 
@@ -796,12 +833,51 @@
             it: { name: 'Włoski', bcp47: 'it-IT' }
         };
 
-        const SAMPLE_BOOK_TITLE = 'Hyttetur i Jotunheimen';
-        const SAMPLE_NORWEGIAN_TEXT = `Det var en kjølig fredag ettermiddag da Jonas og Ingrid pakket ryggsekkene sine for en etterlengtet fjelltur i Jotunheimen. Værmeldingen hadde lovet klar himmel og svak vind, men i den norske fjellheimen kan været snu på et øyeblikk. Ingrid sjekket nøye at de hadde med seg ekstra ullundertøy, kart, kompass og en termos full av varm solbærtoddy.
+        const INSTANT_STARTER_BOOKS = [
+            {
+                id: 'no_jotunheimen',
+                lang: 'no',
+                title: 'Hyttetur i Jotunheimen',
+                author: 'Opowiadanie (NO • A2/B1)',
+                text: `Det var en kjølig fredag ettermiddag da Jonas og Ingrid pakket ryggsekkene sine for en etterlengtet fjelltur i Jotunheimen. Værmeldingen hadde lovet klar himmel og svak vind, men i den norske fjellheimen kan været snu på et øyeblikk. Ingrid sjekket nøye at de hadde med seg ekstra ullundertøy, kart, kompass og en termos full av varm solbærtoddy.
 
 Da de endelig kom frem til den lille trehytta ved foten av Besseggen, begynte solen allerede å gå ned bak de snødekte toppene. Luften var skarp og frisk, og stillheten rundt dem føltes nesten uvirkelig etter en hektisk arbeidsuke i Oslo. Jonas tente opp i peisen mens Ingrid lagde en enkel middag ved kjøkkenbenken.
 
-Neste morgen våknet de tidlig til lyden av vind som ulte rundt hytteveggene. Gjennom det lille vinduet så de at tåken lå tett over dalen. «Vi bør vente en time før vi legger i vei,» sa Jonas ettertenksomt mens han så på kartet. Å respektere fjellet er den viktigste regelen for enhver som vandrer i Norge.`;
+Neste morgen våknet de tidlig til lyden av vind som ulte rundt hytteveggene. Gjennom det lille vinduet så de at tåken lå tett over dalen. «Vi bør vente en time før vi legger i vei,» sa Jonas ettertenksomt mens han så på kartet. Å respektere fjellet er den viktigste regelen for enhver som vandrer i Norge.`
+            },
+            {
+                id: 'no_oslo_kafe',
+                lang: 'no',
+                title: 'En regnværsdag i Oslo',
+                author: 'Dialog i życie codzienne (NO • A2)',
+                text: `Regnet trommet mot vindusruten på den lille kafeen på Grünerløkka. Henrik satt ved hjørnebordet med en rykende varm kaffekopp og ventet på søsteren sin, Maja. Han hadde nettopp fått tilbud om ny jobb i Bergen, og visste ikke helt om han skulle takke ja eller bli boende i hovedstaden.
+
+Døren gikk opp med en svak bjelleklang, og Maja ristet vannet av paraplyen før hun satte seg ned. «Beklager at jeg er forsinket, trikken sto fast ved Carl Berner,» sa hun og smilte. «Hva er det du grubler sånn på?»
+
+Henrik trakk pusten dypt og fortalte om jobbtilbudet. De snakket sammen i over en time om fordeler og ulemper, om avstand til familien og om nye muligheter. Da de gikk ut av kafeen, hadde regnet sluttet, og en svak regnbue lyste over Akerselva.`
+            },
+            {
+                id: 'en_sherlock_excerpt',
+                lang: 'en',
+                title: 'A Scandal in Bohemia (Fragment)',
+                author: 'Arthur Conan Doyle (EN • B1/B2)',
+                text: `To Sherlock Holmes she is always the woman. I have seldom heard him mention her under any other name. In his eyes she eclipses and predominates the whole of her sex. It was not that he felt any emotion akin to love for Irene Adler. All emotions, and that one particularly, were abhorrent to his cold, precise but admirably balanced mind.
+
+One night—it was on the twentieth of March, 1888—I was returning from a journey to a patient, when my way led me through Baker Street. As I passed the well-remembered door, I was seized with a keen desire to see Holmes again, and to know how he was employing his extraordinary powers. His rooms were brilliantly lit, and even as I looked up, I saw his tall, spare figure pass twice in a dark silhouette against the blind.`
+            },
+            {
+                id: 'es_viaje_madrid',
+                lang: 'es',
+                title: 'El tren nocturno a Madrid',
+                author: 'Opowiadanie (ES • A2/B1)',
+                text: `Carlos miró su reloj por tercera vez en cinco minutos. El tren nocturno estaba a punto de salir de la estación de Atocha y todavía quedaban varios asientos vacíos en su compartimento. Llevaba una maleta pequeña y un cuaderno donde apuntaba todas sus impresiones del viaje por España.
+
+Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la puerta corredera y preguntó si el asiento junto a la ventana estaba libre. «Por supuesto, adelante,» respondió Carlos con una sonrisa amable. A medida que las luces de la ciudad desaparecían en la oscuridad, comenzaron a conversar sobre libros, música y los pueblos escondidos de Andalucía.`
+            }
+        ];
+
+        const SAMPLE_BOOK_TITLE = INSTANT_STARTER_BOOKS[0].title;
+        const SAMPLE_NORWEGIAN_TEXT = INSTANT_STARTER_BOOKS[0].text;
 
         const state = {
             docTitle: SAMPLE_BOOK_TITLE,
@@ -839,7 +915,7 @@ Neste morgen våknet de tidlig til lyden av vind som ulte rundt hytteveggene. Gj
                 el.style.opacity = '0';
                 el.style.transition = 'opacity 0.25s ease';
                 setTimeout(() => el.remove(), 260);
-            }, 3400);
+            }, 3200);
         }
 
         function getBookKey(title) {
@@ -941,13 +1017,10 @@ Neste morgen våknet de tidlig til lyden av vind som ulte rundt hytteveggene. Gj
 
         function speakText(text) {
             if (state.isMuted) {
-                showToast('Dźwięk jest wyciszony. Kliknij „Wyciszony” u góry, aby włączyć.');
+                showToast('Dźwięk jest wyciszony. Kliknij ikonę głośnika u góry, aby włączyć.');
                 return;
             }
-            if (!text || !('speechSynthesis' in window)) {
-                showToast('Syntezator mowy nie jest wspierany w tej przeglądarce.');
-                return;
-            }
+            if (!text || !('speechSynthesis' in window)) return;
             window.speechSynthesis.cancel();
             const utterance = new SpeechSynthesisUtterance(text);
             const langMeta = LANG_CONFIG[state.learningLang] || LANG_CONFIG.no;
@@ -989,7 +1062,7 @@ Neste morgen våknet de tidlig til lyden av vind som ulte rundt hytteveggene. Gj
             renderCurrentPage();
             saveCurrentReadingProgress();
             if (state.currentPage > 1) {
-                showToast(`Wznowiono książkę na stronie ${state.currentPage} z ${state.pages.length}`);
+                showToast(`Wznowiono na stronie ${state.currentPage} z ${state.pages.length}`);
             }
         }
 
@@ -1136,10 +1209,9 @@ Neste morgen våknet de tidlig til lyden av vind som ulte rundt hytteveggene. Gj
         async function callGemini(prompt, jsonMode = false) {
             const cleanKey = (state.apiKey || '').replace(/^["'\s]+|["'\s]+$/g, '');
             if (!cleanKey) {
-                throw new Error('Brak klucza Gemini AI. Wklej swój prywatny klucz z aistudio.google.com/apikey w Ustawieniach.');
+                throw new Error('Brak klucza Gemini AI. Wklej klucz AIzaSy... w Ustawieniach.');
             }
 
-            // 1. Dynamicznie pobieramy listę modeli faktycznie dostępnych dla tego klucza na serwerach Google
             let candidateModels = [];
             try {
                 const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(cleanKey)}`);
@@ -1153,7 +1225,6 @@ Neste morgen våknet de tidlig til lyden av vind som ulte rundt hytteveggene. Gj
                         .map(m => m.name.replace(/^models\//, ''))
                         .filter(name => /gemini/i.test(name) && !/embedding|imagen|veo|aqa|robotics|computer-use|deep-research/i.test(name));
 
-                    // Sortujemy tak, aby najnowsze modele flash były na samym początku
                     candidateModels.sort((a, b) => {
                         const score = (n) => {
                             let s = 0;
@@ -1212,7 +1283,13 @@ Neste morgen våknet de tidlig til lyden av vind som ulte rundt hytteveggene. Gj
 
         function openMobileTutorIfNeeded() {
             if (window.innerWidth < 1024) {
-                $('tutor-panel').classList.remove('translate-y-full');
+                $('tutor-panel').classList.remove('translate-y-[120%]');
+            }
+        }
+
+        function closeMobileTutor() {
+            if (window.innerWidth < 1024) {
+                $('tutor-panel').classList.add('translate-y-[120%]');
             }
         }
 
@@ -1237,13 +1314,13 @@ Neste morgen våknet de tidlig til lyden av vind som ulte rundt hytteveggene. Gj
                 sentTrEl.classList.add('hidden');
             }
 
-            $('ai-grammar-note').textContent = analysis.grammarNote || 'Kliknij „Wyjaśnij z AI”, aby poznać budowę słowa, formę podstawową i dodatkowe przykłady.';
+            $('ai-grammar-note').textContent = analysis.grammarNote || 'Kliknij „Wyjaśnij z AI”, aby poznać budowę słowa i przykłady.';
 
             const exList = $('ai-examples-list');
             exList.innerHTML = '';
             const examples = analysis.examples || [];
             if (examples.length === 0) {
-                exList.innerHTML = `<p style="color: var(--text-secondary);" class="text-[11px]">Kliknij „Wyjaśnij z AI” powyżej, aby wygenerować 3 przykładowe zdania z życia.</p>`;
+                exList.innerHTML = `<p style="color: var(--text-secondary);" class="text-[11px]">Kliknij „Wyjaśnij z AI”, aby wygenerować 3 przykładowe zdania.</p>`;
             } else {
                 examples.forEach((ex) => {
                     const div = document.createElement('div');
@@ -1253,7 +1330,7 @@ Neste morgen våknet de tidlig til lyden av vind som ulte rundt hytteveggene. Gj
                     div.innerHTML = `
                         <div class="flex items-start justify-between gap-2">
                             <p class="font-semibold">${ex.target}</p>
-                            <button type="button" class="speak-ex-btn p-1 rounded-lg shrink-0" style="color: var(--accent);" title="Odsłuchaj przykład">
+                            <button type="button" class="speak-ex-btn p-1 rounded-lg shrink-0" style="color: var(--accent);">
                                 <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
                             </button>
                         </div>
@@ -1277,10 +1354,10 @@ Neste morgen våknet de tidlig til lyden av vind som ulte rundt hytteveggene. Gj
                     tag: isPhrase ? 'Zaznaczenie' : 'Słowo',
                     word: cleanTarget,
                     baseForm: '',
-                    translation: '(Tłumaczenia GT i AI są wyłączone — włącz GT lub AI u góry)',
+                    translation: '(Włącz GT: ON lub AI: ON u góry)',
                     sentence: contextSentence,
                     sentenceTranslation: '',
-                    grammarNote: 'Włącz GT: ON lub AI: ON w górnym pasku, aby tłumaczyć słowa po dotknięciu.',
+                    grammarNote: 'Przełącznik tłumaczenia jest obecnie wyłączony.',
                     examples: []
                 });
                 return;
@@ -1292,15 +1369,15 @@ Neste morgen våknet de tidlig til lyden av vind som ulte rundt hytteveggene. Gj
             $('tutor-result').classList.add('hidden');
             $('tutor-loader').classList.remove('hidden');
             $('tutor-loader-text').textContent = useAiNow
-                ? 'Analizuję kontekst i budowę słowa z Gemini AI...'
-                : 'Tłumaczę słowo przez Google Translate...';
+                ? 'Analizuję kontekst z Gemini AI...'
+                : 'Tłumaczę słowo...';
 
             if (useAiNow) {
                 if (!state.apiKey) {
                     $('tutor-loader').classList.add('hidden');
                     $('settings-drawer').classList.remove('hidden');
                     $('gemini-api-key-input')?.focus();
-                    showToast('Tryb AI: ON wymaga wklejenia darmowego klucza Gemini AI (AIzaSy...) w Ustawieniach powyżej.');
+                    showToast('Tryb AI: ON wymaga wklejenia klucza Gemini AI w Ustawieniach powyżej.');
                     if (!state.gtEnabled) return;
                 } else {
                     try {
@@ -1312,7 +1389,7 @@ Zwróć wyłącznie poprawny JSON o strukturze:
   "baseForm": "forma podstawowa (np. bezokolicznik lub rzeczownik z rodzajnikiem)",
   "translation": "najlepsze polskie tłumaczenie w tym kontekście",
   "sentenceTranslation": "polskie tłumaczenie całego zdania z książki",
-  "wordBreakdown": "jeśli to słowo złożone, rozłóż je na części składowe (np. fjell = góra + tur = wycieczka) oraz krótka wskazówka gramatyczna po polsku",
+  "wordBreakdown": "krótka wskazówka gramatyczna i rozbicie słowa złożonego po polsku",
   "examples": [
     {"target": "przykładowe zdanie 1 w języku ${langName}", "polish": "tłumaczenie polskie 1"},
     {"target": "przykładowe zdanie 2 w języku ${langName}", "polish": "tłumaczenie polskie 2"},
@@ -1334,9 +1411,7 @@ Zwróć wyłącznie poprawny JSON o strukturze:
                     } catch (err) {
                         $('tutor-loader').classList.add('hidden');
                         showToast(`Błąd Gemini AI: ${err.message}`);
-                        if (!state.gtEnabled || forceAi) {
-                            return;
-                        }
+                        if (!state.gtEnabled || forceAi) return;
                     }
                 }
             }
@@ -1344,13 +1419,13 @@ Zwróć wyłącznie poprawny JSON o strukturze:
             try {
                 const translatedWord = await translateWithGoogleTranslate(cleanTarget, state.learningLang);
                 renderTutorCard({
-                    tag: isPhrase ? 'Fragment • Google Translate' : 'Słowo • Google Translate',
+                    tag: isPhrase ? 'Fragment • GT' : 'Słowo • GT',
                     word: cleanTarget,
                     baseForm: '',
                     translation: translatedWord,
                     sentence: contextSentence,
                     sentenceTranslation: '',
-                    grammarNote: 'Szybkie tłumaczenie Google Translate (0 tokenów AI). Kliknij „Całe zdanie” lub „Wyjaśnij z AI”, aby rozbić słowo na części i zobaczyć przykłady.',
+                    grammarNote: 'Szybkie tłumaczenie. Kliknij „Całe zdanie” lub „Wyjaśnij z AI” po pełną analizę.',
                     examples: []
                 });
             } catch (err) {
@@ -1379,18 +1454,13 @@ Zwróć wyłącznie poprawny JSON o strukturze:
                 if (item && item.id) {
                     const existing = map.get(item.id);
                     if (!existing || (item.createdAt || 0) >= (existing.createdAt || 0)) {
-                        map.set(item.id, {
-                            bookTitle: SAMPLE_BOOK_TITLE,
-                            ...item
-                        });
+                        map.set(item.id, { bookTitle: SAMPLE_BOOK_TITLE, ...item });
                     }
                 }
             });
             state.vocabulary = Array.from(map.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
             saveVocabToStorage();
-            if (!$('vocab-modal').classList.contains('hidden')) {
-                renderVocabModal();
-            }
+            if (!$('vocab-modal').classList.contains('hidden')) renderVocabModal();
         };
 
         function getFilteredVocabulary() {
@@ -1404,9 +1474,7 @@ Zwróć wyłącznie poprawny JSON o strukturze:
             const select = $('vocab-book-filter');
             if (!select) return;
             const books = new Set([state.docTitle]);
-            state.vocabulary.forEach(v => {
-                if (v.bookTitle) books.add(v.bookTitle);
-            });
+            state.vocabulary.forEach(v => { if (v.bookTitle) books.add(v.bookTitle); });
 
             const currentVal = state.vocabFilterBook;
             select.innerHTML = `
@@ -1434,7 +1502,7 @@ Zwróć wyłącznie poprawny JSON o strukturze:
             if (items.length === 0) {
                 container.innerHTML = `<div class="py-10 text-center space-y-1">
                     <p class="text-xs font-bold">Brak zapisanych słówek dla wybranego widoku</p>
-                    <p style="color: var(--text-secondary);" class="text-[11px]">Dotknij dowolne słowo w książce i kliknij „Zapisz”, aby dodać je do fiszek.</p>
+                    <p style="color: var(--text-secondary);" class="text-[11px]">Dotknij dowolne słowo w książce i kliknij „Zapisz”.</p>
                 </div>`;
             } else {
                 items.forEach((item) => {
@@ -1447,15 +1515,14 @@ Zwróć wyłącznie poprawny JSON o strukturze:
                             <div class="flex flex-wrap items-center gap-1.5">
                                 <span class="font-bold text-sm">${item.word}</span>
                                 <span style="color: var(--accent);" class="font-bold text-sm">→ ${item.translation}</span>
-                                <span style="background-color: var(--accent-soft); color: var(--accent);" class="px-2 py-0.5 rounded-full text-[10px] font-semibold truncate max-w-[180px]">${item.bookTitle || SAMPLE_BOOK_TITLE}</span>
                             </div>
                             ${item.context ? `<p style="color: var(--text-secondary);" class="text-[11px] italic line-clamp-2">„${item.context}”</p>` : ''}
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
-                            <button type="button" class="vocab-speak-btn p-2 rounded-xl" style="color: var(--accent);" title="Wymowa">
+                            <button type="button" class="vocab-speak-btn p-2 rounded-xl" style="color: var(--accent);">
                                 <i data-lucide="volume-2" class="w-4 h-4"></i>
                             </button>
-                            <button type="button" class="vocab-del-btn p-2 rounded-xl text-red-400 hover:bg-red-500/10" title="Usuń">
+                            <button type="button" class="vocab-del-btn p-2 rounded-xl text-red-400">
                                 <i data-lucide="trash-2" class="w-4 h-4"></i>
                             </button>
                         </div>
@@ -1481,7 +1548,7 @@ Zwróć wyłącznie poprawny JSON o strukturze:
             const items = getFilteredVocabulary();
             if (items.length === 0) {
                 $('fc-front').textContent = 'Brak fiszek';
-                $('fc-context').textContent = 'Zapisz słówka z książki lub przełącz filtr powyżej na „Wszystkie książki”.';
+                $('fc-context').textContent = 'Zapisz słówka z książki lub przełącz filtr powyżej.';
                 $('fc-back').classList.add('hidden');
                 $('fc-counter').textContent = '0 / 0';
                 return;
@@ -1501,11 +1568,66 @@ Zwróć wyłącznie poprawny JSON o strukturze:
             $('fc-counter').textContent = `${state.flashcardIndex + 1} / ${items.length}`;
         }
 
+        function renderInstantBooksList() {
+            const container = $('instant-books-list');
+            if (!container) return;
+            container.innerHTML = '';
+            INSTANT_STARTER_BOOKS.forEach((bk) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.style.backgroundColor = 'var(--bg-elevated)';
+                btn.style.borderColor = 'var(--border-color)';
+                btn.className = 'p-3 rounded-2xl border text-left hover:border-amber-500/60 transition space-y-0.5';
+                btn.innerHTML = `
+                    <p class="text-xs font-bold truncate">${bk.title}</p>
+                    <p style="color: var(--text-secondary);" class="text-[11px] truncate">${bk.author}</p>
+                `;
+                btn.addEventListener('click', () => {
+                    state.learningLang = bk.lang;
+                    localStorage.setItem('lexipage_lang', bk.lang);
+                    $('learning-lang-select').value = bk.lang;
+                    const ln = (LANG_CONFIG[bk.lang] || LANG_CONFIG.no).name;
+                    $('tutor-lang-subtitle').textContent = `${ln} → Polski`;
+                    $('library-modal').classList.add('hidden');
+                    loadDocument(bk.title, bk.text);
+                });
+                container.appendChild(btn);
+            });
+        }
+
+        async function fetchFastBookText(bookId, fallbackTxtUrl) {
+            const directCacheUrl = `https://www.gutenberg.org/cache/epub/${bookId}/pg${bookId}.txt`;
+            const candidates = [
+                `https://corsproxy.io/?${encodeURIComponent(directCacheUrl)}`,
+                fallbackTxtUrl ? `https://corsproxy.io/?${encodeURIComponent(fallbackTxtUrl)}` : null,
+                `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(directCacheUrl)}`,
+                fallbackTxtUrl ? `https://api.allorigins.win/raw?url=${encodeURIComponent(fallbackTxtUrl)}` : null
+            ].filter(Boolean);
+
+            for (const proxyUrl of candidates) {
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), 9000);
+                try {
+                    const res = await fetch(proxyUrl, { signal: controller.signal });
+                    clearTimeout(timer);
+                    if (res.ok) {
+                        const text = await res.text();
+                        if (text && text.length > 400 && !/<html/i.test(text.slice(0, 200))) {
+                            return text;
+                        }
+                    }
+                } catch (e) {
+                    clearTimeout(timer);
+                }
+            }
+            throw new Error('Serwer książki nie odpowiedział na czas — spróbuj innego wydania lub opowiadania powyżej.');
+        }
+
         async function searchGutendexBooks() {
             const lang = $('gutendex-lang-select').value;
             const query = $('gutendex-search-input').value.trim();
             const resultsEl = $('gutendex-results');
-            resultsEl.innerHTML = `<p style="color: var(--text-secondary);" class="text-xs py-4 text-center">Szukam książek...</p>`;
+            resultsEl.innerHTML = `<p style="color: var(--text-secondary);" class="text-xs py-4 text-center">Szukam w katalogu...</p>`;
 
             try {
                 const url = `https://gutendex.com/books/?languages=${encodeURIComponent(lang)}${query ? `&search=${encodeURIComponent(query)}` : ''}`;
@@ -1515,7 +1637,7 @@ Zwróć wyłącznie poprawny JSON o strukturze:
                 resultsEl.innerHTML = '';
 
                 if (!books.length) {
-                    resultsEl.innerHTML = `<p style="color: var(--text-secondary);" class="text-xs py-4 text-center">Brak wyników. Spróbuj innego zapytania lub wklej własny tekst.</p>`;
+                    resultsEl.innerHTML = `<p style="color: var(--text-secondary);" class="text-xs py-4 text-center">Brak wyników w Gutenberg dla tego zapytania.</p>`;
                     return;
                 }
 
@@ -1531,25 +1653,20 @@ Zwróć wyłącznie poprawny JSON o strukturze:
                             <p class="text-xs font-bold truncate">${b.title}</p>
                             <p style="color: var(--text-secondary);" class="text-[11px] truncate">${author}</p>
                         </div>
-                        <button type="button" style="background-color: var(--accent); color: #fff;" class="load-gutenberg-btn px-3 py-1.5 rounded-xl text-xs font-bold shrink-0">Czytaj</button>
+                        <button type="button" style="background-color: var(--accent); color: #fff;" class="load-gutenberg-btn px-3.5 py-2 rounded-xl text-xs font-bold shrink-0">Otwórz</button>
                     `;
                     row.querySelector('.load-gutenberg-btn').addEventListener('click', async () => {
-                        if (!txtUrl) {
-                            showToast('Ta książka nie ma wersji tekstowej.');
-                            return;
-                        }
                         $('library-modal').classList.add('hidden');
+                        $('reader-loading-text').textContent = `Pobieram „${b.title}”...`;
                         $('reader-loading').classList.remove('hidden');
                         try {
-                            const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(txtUrl)}`;
-                            const bookRes = await fetch(proxyUrl);
-                            const rawBook = await bookRes.text();
-                            const cleaned = rawBook.replace(/\*\*\* START OF[\s\S]*?\*\*\*/i, '').trim();
+                            const rawBook = await fetchFastBookText(b.id, txtUrl);
+                            const cleaned = rawBook.replace(/^[\s\S]*?\*\*\* START OF[\s\S]*?\*\*\*/i, '').trim();
                             state.learningLang = lang;
                             $('learning-lang-select').value = lang;
-                            loadDocument(b.title, cleaned.slice(0, 180000));
+                            loadDocument(b.title, cleaned.slice(0, 220000));
                         } catch (e) {
-                            showToast('Nie udało się pobrać książki z sieci.');
+                            showToast(e.message);
                         } finally {
                             $('reader-loading').classList.add('hidden');
                         }
@@ -1557,12 +1674,14 @@ Zwróć wyłącznie poprawny JSON o strukturze:
                     resultsEl.appendChild(row);
                 });
             } catch (err) {
-                resultsEl.innerHTML = `<p class="text-xs text-red-400 py-4 text-center">Błąd połączenia z biblioteką.</p>`;
+                resultsEl.innerHTML = `<p class="text-xs text-red-400 py-4 text-center">Błąd połączenia z katalogiem książek.</p>`;
             }
         }
 
         async function handleFileUpload(file) {
             if (!file) return;
+            $('library-modal').classList.add('hidden');
+            $('reader-loading-text').textContent = `Otwieram plik ${file.name}...`;
             $('reader-loading').classList.remove('hidden');
             try {
                 const name = file.name.replace(/\.[^.]+$/, '');
@@ -1575,7 +1694,7 @@ Zwróć wyłącznie poprawny JSON o strukturze:
                     const buf = await file.arrayBuffer();
                     const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
                     let full = '';
-                    const maxPages = Math.min(pdf.numPages, 120);
+                    const maxPages = Math.min(pdf.numPages, 150);
                     for (let i = 1; i <= maxPages; i++) {
                         const page = await pdf.getPage(i);
                         const content = await page.getTextContent();
@@ -1620,12 +1739,8 @@ Zwróć wyłącznie poprawny JSON o strukturze:
         function updateApiKeyUI() {
             const dot = $('api-key-status-dot');
             const input = $('gemini-api-key-input');
-            if (input && state.apiKey && !input.value) {
-                input.value = state.apiKey;
-            }
-            if (dot) {
-                dot.className = `w-2 h-2 rounded-full absolute top-2 right-2 ${state.apiKey ? 'bg-emerald-500' : 'bg-amber-500'}`;
-            }
+            if (input && state.apiKey && !input.value) input.value = state.apiKey;
+            if (dot) dot.className = `w-2 h-2 rounded-full absolute top-2 right-2 ${state.apiKey ? 'bg-emerald-500' : 'bg-amber-500'}`;
         }
 
         window.applyCloudApiKey = (cloudKey) => {
@@ -1650,11 +1765,12 @@ Zwróć wyłącznie poprawny JSON o strukturze:
             updateTranslationToggleButtons();
             updateMuteUI();
             updateVocabBadge();
+            renderInstantBooksList();
 
             $('learning-lang-select').value = state.learningLang;
             const langName = (LANG_CONFIG[state.learningLang] || LANG_CONFIG.no).name;
-            $('tutor-lang-subtitle').textContent = `Kontekstowe wyjaśnienie • ${langName} → Polski`;
-            $('trainer-lang-subtitle').textContent = `Potoczne zwroty, rozmowy, gramatyka i czasy • ${langName}`;
+            $('tutor-lang-subtitle').textContent = `${langName} → Polski`;
+            $('trainer-lang-subtitle').textContent = `Potoczne zwroty, rozmowy, gramatyka • ${langName}`;
 
             loadDocument(SAMPLE_BOOK_TITLE, SAMPLE_NORWEGIAN_TEXT);
 
@@ -1672,9 +1788,9 @@ Zwróć wyłącznie poprawny JSON o strukturze:
                 if (state.aiEnabled && !state.apiKey) {
                     $('settings-drawer').classList.remove('hidden');
                     $('gemini-api-key-input')?.focus();
-                    showToast('Wklej klucz Gemini AI (AIzaSy...) w polu powyżej, aby włączyć pełną analizę AI.');
+                    showToast('Wklej klucz Gemini AI (AIzaSy...) w polu powyżej.');
                 } else {
-                    showToast(state.aiEnabled ? 'Automatyczne Gemini AI: WŁĄCZONE' : 'Automatyczne Gemini AI: WYŁĄCZONE (działa na przycisk)');
+                    showToast(state.aiEnabled ? 'Automatyczne Gemini AI: WŁĄCZONE' : 'Automatyczne Gemini AI: WYŁĄCZONE');
                 }
             });
 
@@ -1688,8 +1804,8 @@ Zwróć wyłącznie poprawny JSON o strukturze:
                 state.learningLang = e.target.value;
                 localStorage.setItem('lexipage_lang', state.learningLang);
                 const ln = (LANG_CONFIG[state.learningLang] || LANG_CONFIG.no).name;
-                $('tutor-lang-subtitle').textContent = `Kontekstowe wyjaśnienie • ${ln} → Polski`;
-                $('trainer-lang-subtitle').textContent = `Potoczne zwroty, rozmowy, gramatyka i czasy • ${ln}`;
+                $('tutor-lang-subtitle').textContent = `${ln} → Polski`;
+                $('trainer-lang-subtitle').textContent = `Potoczne zwroty, rozmowy, gramatyka • ${ln}`;
             });
 
             $('toggle-settings-btn')?.addEventListener('click', () => {
@@ -1743,9 +1859,27 @@ Zwróć wyłącznie poprawny JSON o strukturze:
                 showToast('Zapisano klucz — sprawdzam połączenie z Gemini AI...');
                 try {
                     await callGemini('Odpowiedz jednym słowem: OK', false);
-                    showToast('Połączono z Gemini AI! Tryb AI: ON jest aktywny.');
+                    showToast('Połączono z Gemini AI! Tryb AI: ON działa.');
                 } catch (err) {
-                    showToast(`Klucz zapisany, ale Google zwrócił błąd: ${err.message}`);
+                    showToast(`Błąd klucza: ${err.message}`);
+                }
+            });
+
+            $('google-auth-btn')?.addEventListener('click', async () => {
+                if (!window.cloudSync || !window.cloudSync.ready) {
+                    showToast('Ładowanie modułu logowania...');
+                    return;
+                }
+                try {
+                    if (window.cloudSync.user && !window.cloudSync.user.isAnonymous) {
+                        await window.cloudSync.signOutUser();
+                        showToast('Wylogowano z konta Google.');
+                    } else {
+                        await window.cloudSync.signInGoogle();
+                        showToast('Zalogowano pomyślnie!');
+                    }
+                } catch (err) {
+                    showToast(`Błąd logowania: ${err.message}`);
                 }
             });
 
@@ -1796,7 +1930,7 @@ Zwróć wyłącznie poprawny JSON o strukturze:
                 if (activeTok) {
                     state.rangeStartIdx = parseInt(activeTok.dataset.tokenIdx, 10);
                     activeTok.classList.add('range-selected-word');
-                    showToast('Teraz dotknij ostatniego słowa fragmentu.');
+                    showToast('Dotknij ostatniego słowa fragmentu.');
                 } else {
                     state.rangeStartIdx = null;
                     showToast('Dotknij pierwszego słowa, a potem ostatniego.');
@@ -1823,14 +1957,6 @@ Zwróć wyłącznie poprawny JSON o strukturze:
                         applyTokenRange(start, idx);
                     }
                     return;
-                }
-
-                if (e.shiftKey) {
-                    const prevActive = document.querySelector('#reader-content .word-token.active-word');
-                    if (prevActive) {
-                        applyTokenRange(parseInt(prevActive.dataset.tokenIdx, 10), idx);
-                        return;
-                    }
                 }
 
                 clearRangeSelection();
@@ -1884,7 +2010,7 @@ Zwróć wyłącznie poprawny JSON o strukturze:
                     state.currentAnalysis.sentenceTranslation = tr;
                     sentEl.textContent = tr;
                 } catch (err) {
-                    sentEl.textContent = `Błąd tłumaczenia zdania: ${err.message}`;
+                    sentEl.textContent = `Błąd: ${err.message}`;
                 }
             });
 
@@ -1917,7 +2043,7 @@ Zwróć wyłącznie poprawny JSON o strukturze:
                 if (window.cloudSync && window.cloudSync.saveVocabItem) {
                     window.cloudSync.saveVocabItem(item).catch(() => {});
                 }
-                showToast(`Zapisano „${cur.word}” w słowniczku (${state.docTitle}).`);
+                showToast(`Zapisano „${cur.word}” w słowniczku.`);
             });
 
             $('open-vocab-btn')?.addEventListener('click', () => {
@@ -1980,32 +2106,35 @@ Zwróć wyłącznie poprawny JSON o strukturze:
                 URL.revokeObjectURL(url);
             });
 
-            $('open-library-btn')?.addEventListener('click', () => {
+            const openLibraryModal = () => {
                 $('library-modal').classList.remove('hidden');
                 $('gutendex-lang-select').value = state.learningLang;
                 searchGutendexBooks();
-            });
+            };
+
+            $('open-library-btn')?.addEventListener('click', openLibraryModal);
             $('close-library-modal')?.addEventListener('click', () => $('library-modal').classList.add('hidden'));
             $('gutendex-search-btn')?.addEventListener('click', searchGutendexBooks);
 
             const switchLibTab = (active) => {
-                ['books', 'url', 'paste'].forEach(t => {
+                ['books', 'file', 'paste'].forEach(t => {
                     $(`lib-${t}-view`).classList.toggle('hidden', t !== active);
                     $(`tab-lib-${t}`).style.borderColor = t === active ? 'var(--accent)' : 'transparent';
                     $(`tab-lib-${t}`).style.color = t === active ? 'var(--accent)' : 'var(--text-secondary)';
                 });
             };
             $('tab-lib-books')?.addEventListener('click', () => switchLibTab('books'));
-            $('tab-lib-url')?.addEventListener('click', () => switchLibTab('url'));
+            $('tab-lib-file')?.addEventListener('click', () => switchLibTab('file'));
             $('tab-lib-paste')?.addEventListener('click', () => switchLibTab('paste'));
 
             $('fetch-url-btn')?.addEventListener('click', async () => {
                 const url = $('article-url-input').value.trim();
                 if (!url) return;
                 $('library-modal').classList.add('hidden');
+                $('reader-loading-text').textContent = 'Pobieram artykuł...';
                 $('reader-loading').classList.remove('hidden');
                 try {
-                    const res = await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`);
+                    const res = await fetch(`https://corsproxy.io/?${encodeURIComponent(url)}`);
                     const html = await res.text();
                     const docHtml = new DOMParser().parseFromString(html, 'text/html');
                     const title = docHtml.querySelector('title')?.textContent?.trim() || url;
@@ -2037,6 +2166,7 @@ Zwróć wyłącznie poprawny JSON o strukturze:
             });
 
             $('open-search-btn')?.addEventListener('click', () => $('search-modal').classList.remove('hidden'));
+            $('mobile-search-trigger')?.addEventListener('click', () => $('search-modal').classList.remove('hidden'));
             $('close-search-modal')?.addEventListener('click', () => $('search-modal').classList.add('hidden'));
             $('book-search-btn')?.addEventListener('click', () => {
                 const q = $('book-search-input').value.trim().toLowerCase();
@@ -2051,7 +2181,7 @@ Zwróć wyłącznie poprawny JSON o strukturze:
                         btn.type = 'button';
                         btn.style.backgroundColor = 'var(--bg-elevated)';
                         btn.style.borderColor = 'var(--border-color)';
-                        btn.className = 'w-full p-3 rounded-xl border text-left text-xs space-y-1 hover:opacity-85';
+                        btn.className = 'w-full p-3 rounded-xl border text-left text-xs space-y-1';
                         btn.innerHTML = `<span style="color: var(--accent);" class="font-bold">Strona ${idx + 1}</span><p style="color: var(--text-secondary);">...${snippet}...</p>`;
                         btn.addEventListener('click', () => {
                             $('search-modal').classList.add('hidden');
@@ -2084,7 +2214,7 @@ Zwróć wyłącznie poprawny JSON o strukturze:
                 if (!word) return;
                 $('tr-word-input').value = word;
                 const out = $('tr-phrases-results');
-                out.innerHTML = `<p style="color: var(--text-secondary);" class="text-xs py-4 text-center">Generuję potoczne zwroty i zdania...</p>`;
+                out.innerHTML = `<p style="color: var(--text-secondary);" class="text-xs py-4 text-center">Generuję potoczne zwroty...</p>`;
                 try {
                     const langName = (LANG_CONFIG[state.learningLang] || LANG_CONFIG.no).name;
                     const prompt = `Podaj 6 naturalnych, codziennych, potocznych zdań i wyrażeń w języku ${langName} zawierających słowo lub znaczenie: "${word}".
@@ -2130,7 +2260,7 @@ Zwróć wyłącznie JSON:
                     const topic = btn.dataset.grammarTopic;
                     const out = $('tr-grammar-output');
                     out.classList.remove('hidden');
-                    out.textContent = 'Przygotowuję wyjaśnienie gramatyczne...';
+                    out.textContent = 'Przygotowuję wyjaśnienie...';
                     try {
                         const langName = (LANG_CONFIG[state.learningLang] || LANG_CONFIG.no).name;
                         const prompt = `Wyjaśnij krótko, praktycznie i po polsku temat z języka ${langName}: "${topic}". Podaj najważniejsze zasady oraz 5 codziennych przykładów zdań z tłumaczeniem na polski.`;
@@ -2172,23 +2302,17 @@ Zwróć wyłącznie JSON:
                 box.scrollTop = box.scrollHeight;
             });
 
-            $('close-tutor-mobile')?.addEventListener('click', () => {
-                $('tutor-panel').classList.add('translate-y-full');
-            });
-            $('mob-nav-reader')?.addEventListener('click', () => {
-                $('tutor-panel').classList.add('translate-y-full');
-            });
-            $('mob-nav-tutor')?.addEventListener('click', () => {
-                $('tutor-panel').classList.remove('translate-y-full');
-            });
+            // Nawigacja dolna na iPhonie / iPadzie
+            $('close-tutor-mobile')?.addEventListener('click', closeMobileTutor);
+            $('mob-nav-reader')?.addEventListener('click', closeMobileTutor);
+            $('mob-nav-tutor')?.addEventListener('click', openMobileTutorIfNeeded);
+            $('mob-nav-trainer')?.addEventListener('click', () => $('trainer-modal').classList.remove('hidden'));
             $('mob-nav-vocab')?.addEventListener('click', () => {
                 state.vocabFilterBook = '__CURRENT__';
                 $('vocab-modal').classList.remove('hidden');
                 renderVocabModal();
             });
-            $('mob-nav-library')?.addEventListener('click', () => {
-                $('library-modal').classList.remove('hidden');
-            });
+            $('mob-nav-library')?.addEventListener('click', openLibraryModal);
 
             if (window.lucide) lucide.createIcons();
         }
