@@ -1452,17 +1452,16 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                         discovered = listData.models
                             .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
                             .map(m => m.name.replace(/^models\//, ''))
-                            .filter(name => /gemini/i.test(name) && !/embedding|imagen|veo|aqa|robotics|computer-use|deep-research|tts|audio|live/i.test(name));
+                            .filter(name => /gemini/i.test(name) && !/embedding|imagen|veo|aqa|robotics|computer-use|deep-research|tts|audio|live|pro/i.test(name));
 
                         discovered.sort((a, b) => {
                             const score = (n) => {
                                 let s = 0;
-                                if (/flash-lite/i.test(n)) s += 130;
-                                else if (/flash/i.test(n)) s += 110;
-                                if (/3/.test(n)) s += 50;
-                                if (/2\.5/.test(n)) s += 40;
-                                if (/2\.0/.test(n)) s += 30;
-                                if (/pro/i.test(n)) s += 10;
+                                if (/flash-lite/i.test(n)) s += 200;
+                                else if (/flash/i.test(n)) s += 100;
+                                if (/2\.5/.test(n)) s += 50;
+                                if (/2\.0/.test(n)) s += 40;
+                                if (/3/.test(n)) s += 30;
                                 return s;
                             };
                             return score(b) - score(a);
@@ -1474,20 +1473,21 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
 
                 cachedGeminiModels = discovered.length
                     ? discovered
-                    : ['gemini-3.1-flash-lite-preview', 'gemini-3-flash-preview', 'gemini-flash-latest'];
+                    : ['gemini-2.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-2.5-flash'];
                 cachedGeminiKeyUsed = cleanKey;
             }
 
             let lastErr = null;
 
-            for (const model of cachedGeminiModels.slice(0, 4)) {
+            for (const model of cachedGeminiModels.slice(0, 2)) {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 5500);
                 try {
                     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cleanKey)}`;
                     const generationConfig = {
-                        temperature: 0.25,
-                        maxOutputTokens: jsonMode ? 550 : 750
+                        temperature: 0.2,
+                        maxOutputTokens: jsonMode ? 380 : 600
                     };
-                    // Wyłączamy długie „myślenie” w modelach Gemini 2.5 / 3.x, żeby odpowiedź wracała w ~0.6s
                     if (/2\.5|3/.test(model)) {
                         generationConfig.thinkingConfig = { thinkingBudget: 0 };
                     }
@@ -1503,8 +1503,10 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                     const res = await fetch(url, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(body)
+                        body: JSON.stringify(body),
+                        signal: controller.signal
                     });
+                    clearTimeout(timeoutId);
                     const data = await res.json();
                     if (!res.ok) {
                         throw new Error(data?.error?.message || `Błąd Gemini (${res.status})`);
@@ -1517,11 +1519,14 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                     }
                     return rawText;
                 } catch (err) {
-                    lastErr = err;
+                    clearTimeout(timeoutId);
+                    lastErr = err?.name === 'AbortError'
+                        ? new Error('Przekroczono czas oczekiwania (5s) — użyto szybkiego tłumaczenia.')
+                        : err;
                 }
             }
             cachedGeminiModels = null;
-            throw lastErr || new Error('Nie udało się połączyć z żadnym aktywnym modelem Gemini AI.');
+            throw lastErr || new Error('Nie udało się połączyć z Gemini AI.');
         }
 
         function openMobileTutorIfNeeded() {
@@ -1607,13 +1612,8 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             }
 
             const useAiNow = forceAi || state.aiEnabled;
-
-            $('tutor-empty-state').classList.add('hidden');
-            $('tutor-result').classList.add('hidden');
-            $('tutor-loader').classList.remove('hidden');
-            $('tutor-loader-text').textContent = useAiNow
-                ? 'Analizuję kontekst z Gemini AI...'
-                : 'Tłumaczę słowo...';
+            const requestToken = `${Date.now()}_${Math.random()}`;
+            state.activeRequestToken = requestToken;
 
             if (useAiNow) {
                 const cacheKey = `${state.learningLang}|${cleanTarget.toLowerCase()}|${(contextSentence || '').slice(0, 120)}`;
@@ -1629,35 +1629,82 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                     showToast('Tryb AI: ON wymaga wklejenia klucza Gemini AI w Ustawieniach powyżej.');
                     if (!state.gtEnabled) return;
                 } else {
+                    // KROK 1 (0.1s): Jeśli włączony jest też szybki tłumacz GT, pokaż tłumaczenie słowa NATYCHMIAST,
+                    // a analizę AI doładuj w tle bez blokowania ekranu!
+                    let showedInstantFirst = false;
+                    if (state.gtEnabled && !forceAi) {
+                        try {
+                            const quickTr = await translateWithGoogleTranslate(cleanTarget, state.learningLang);
+                            if (state.activeRequestToken !== requestToken) return;
+                            showedInstantFirst = true;
+                            renderTutorCard({
+                                tag: `${isPhrase ? 'Fragment' : 'Słowo'} • AI doczytuje...`,
+                                word: cleanTarget,
+                                baseForm: '',
+                                translation: quickTr,
+                                sentence: contextSentence,
+                                sentenceTranslation: '',
+                                grammarNote: '⏳ Gemini AI analizuje kontekst i przykłady...',
+                                examples: []
+                            });
+                        } catch (e) {}
+                    }
+
+                    if (!showedInstantFirst) {
+                        $('tutor-empty-state').classList.add('hidden');
+                        $('tutor-result').classList.add('hidden');
+                        $('tutor-loader').classList.remove('hidden');
+                        $('tutor-loader-text').textContent = 'Analizuję z Gemini AI...';
+                    }
+
                     try {
                         const langName = (LANG_CONFIG[state.learningLang] || LANG_CONFIG.no).name;
-                        const prompt = `Tutor ${langName}→PL. Przeanalizuj ${isPhrase ? 'fragment' : 'słowo'}: "${cleanTarget}" w zdaniu: "${contextSentence}".
-Zwróć zwięzły JSON:
-{"partOfSpeech":"część mowy","baseForm":"forma podstawowa","translation":"tłumaczenie PL w kontekście","sentenceTranslation":"tłumaczenie zdania PL","wordBreakdown":"krótka wskazówka gramatyczna (max 1 zdanie)","examples":[{"target":"przykład 1 (${langName})","polish":"PL 1"},{"target":"przykład 2 (${langName})","polish":"PL 2"}]}`;
+                        const prompt = `Tutor ${langName}->PL. "${cleanTarget}" w zdaniu: "${contextSentence}". JSON: {"pos":"część mowy","base":"forma podst.","tr":"tłumaczenie PL","str":"zdanie PL","note":"1 krótkie zdanie gramatyki","ex":[{"t":"przykład 1","p":"PL 1"},{"t":"przykład 2","p":"PL 2"}]}`;
                         const aiData = await callGemini(prompt, true);
+                        if (state.activeRequestToken !== requestToken) return;
                         const cardPayload = {
-                            tag: `${aiData.partOfSpeech || 'AI'} • Gemini AI`,
+                            tag: `${aiData.pos || aiData.partOfSpeech || 'AI'} • Gemini AI`,
                             word: cleanTarget,
-                            baseForm: aiData.baseForm || '',
-                            translation: aiData.translation || cleanTarget,
+                            baseForm: aiData.base || aiData.baseForm || '',
+                            translation: aiData.tr || aiData.translation || cleanTarget,
                             sentence: contextSentence,
-                            sentenceTranslation: aiData.sentenceTranslation || '',
-                            grammarNote: aiData.wordBreakdown || '',
-                            examples: Array.isArray(aiData.examples) ? aiData.examples : []
+                            sentenceTranslation: aiData.str || aiData.sentenceTranslation || '',
+                            grammarNote: aiData.note || aiData.wordBreakdown || '',
+                            examples: Array.isArray(aiData.ex || aiData.examples)
+                                ? (aiData.ex || aiData.examples).map(item => ({
+                                    target: item.t || item.target || '',
+                                    polish: item.p || item.polish || ''
+                                }))
+                                : []
                         };
                         aiAnalysisCache.set(cacheKey, cardPayload);
                         renderTutorCard(cardPayload);
                         return;
                     } catch (err) {
+                        if (state.activeRequestToken !== requestToken) return;
                         $('tutor-loader').classList.add('hidden');
+                        if (showedInstantFirst && state.currentAnalysis) {
+                            renderTutorCard({
+                                ...state.currentAnalysis,
+                                tag: isPhrase ? 'Fragment • GT' : 'Słowo • GT',
+                                grammarNote: `Szybkie tłumaczenie (${err.message})`
+                            });
+                            return;
+                        }
                         showToast(`Błąd Gemini AI: ${err.message}`);
                         if (!state.gtEnabled || forceAi) return;
                     }
                 }
             }
 
+            $('tutor-empty-state').classList.add('hidden');
+            $('tutor-result').classList.add('hidden');
+            $('tutor-loader').classList.remove('hidden');
+            $('tutor-loader-text').textContent = 'Tłumaczę słowo...';
+
             try {
                 const translatedWord = await translateWithGoogleTranslate(cleanTarget, state.learningLang);
+                if (state.activeRequestToken !== requestToken) return;
                 renderTutorCard({
                     tag: isPhrase ? 'Fragment • GT' : 'Słowo • GT',
                     word: cleanTarget,
@@ -1669,6 +1716,7 @@ Zwróć zwięzły JSON:
                     examples: []
                 });
             } catch (err) {
+                if (state.activeRequestToken !== requestToken) return;
                 $('tutor-loader').classList.add('hidden');
                 $('tutor-empty-state').classList.remove('hidden');
                 showToast(`Błąd tłumaczenia: ${err.message}`);
