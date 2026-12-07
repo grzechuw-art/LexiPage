@@ -509,7 +509,7 @@
         </div>
     </div>
 
-    <!-- MODAL BIBLIOTEKI (MOJE KSIĄŻKI, GOOGLE BOOKS, WGRYWANIE PLIKÓW, WKLEJANIE TEKSTU) -->
+    <!-- MODAL BIBLIOTEKI (MOJE KSIĄŻKI, WGRYWANIE PLIKÓW, WKLEJANIE TEKSTU) -->
     <div id="library-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
         <div style="background-color: var(--bg-surface); border-color: var(--border-color);" class="w-full max-w-2xl rounded-3xl border shadow-2xl overflow-hidden flex flex-col max-h-[88vh] animate-fade-up">
             <div style="border-color: var(--border-color);" class="px-4 sm:px-6 py-3.5 border-b flex items-center justify-between">
@@ -1133,7 +1133,6 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             window.speechSynthesis.speak(utterance);
         }
 
-        // Dynamiczne wyliczanie pojemności jednego okna przeglądarki / iPada / iPhone'a
         function computeViewportCharCapacity() {
             const readerEl = $('reader-content');
             const width = readerEl && readerEl.clientWidth > 120
@@ -1148,7 +1147,6 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             const charsPerLine = Math.max(24, Math.floor(width / avgCharWidth));
             const visibleLines = Math.max(6, Math.floor(height / lineHeightPx));
 
-            // Zapas na odstępy między akapitami, aby nic nie wystawało poza jedno okno
             const capacity = Math.floor(charsPerLine * visibleLines * 0.80);
             return Math.max(360, Math.min(2600, capacity));
         }
@@ -1231,7 +1229,6 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
 
             for (const blk of blocks) {
                 const candidate = current ? current + '\n\n' + blk.text : blk.text;
-                // Uwzględnij wizualny koszt pustej linii między akapitami (~55 znaków)
                 const visualWeight = candidate.length + (candidate.split('\n\n').length - 1) * 55;
                 if (visualWeight > charsPerPage && current.length > 80) {
                     pages.push(current.trim());
@@ -1564,7 +1561,16 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             state.rawChapters = Array.isArray(chapters) ? chapters : [];
             state.pages = splitTextIntoPages(state.fullText);
             resolveChaptersToPages();
-            state.currentPage = requestedPage || getSavedPageForBook(state.docTitle, state.pages.length);
+
+            // Jeśli to świeże wgranie pliku (requestedPage === 1) -> zawsze startuj od 1. strony
+            if (requestedPage === 1) {
+                const key = getBookKey(state.docTitle);
+                delete state.readingProgress[key];
+                state.currentPage = 1;
+            } else {
+                state.currentPage = requestedPage || getSavedPageForBook(state.docTitle, state.pages.length);
+            }
+
             state.vocabFilterBook = '__CURRENT__';
             $('header-doc-title').textContent = state.docTitle;
             $('full-page-translation-box').classList.add('hidden');
@@ -1594,7 +1600,6 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             const pct = Math.round((state.currentPage / total) * 100);
             $('reading-progress-percent').textContent = `${pct}%`;
 
-            // Aktualna nazwa rozdziału na dolnym pasku karty
             const chLabel = $('current-chapter-label');
             if (chLabel && state.resolvedChapters && state.resolvedChapters.length) {
                 let activeCh = state.resolvedChapters[0];
@@ -2226,7 +2231,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
 
                 if (ext === 'txt') {
                     const text = await file.text();
-                    loadDocument(name, text);
+                    loadDocument(name, text, 1, true, []);
                 } else if (['jpg', 'jpeg', 'png', 'webp'].includes(ext)) {
                     $('reader-loading-text').textContent = `Rozpoznaję tekst ze zdjęcia (OCR)...`;
                     const reader = new FileReader();
@@ -2237,7 +2242,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                     });
                     const ocrText = await ocrImageDataUrl(dataUrl);
                     if (!ocrText) throw new Error('Nie udało się odczytać tekstu ze zdjęcia.');
-                    loadDocument(name, ocrText);
+                    loadDocument(name, ocrText, 1, true, []);
                     showToast('Odczytano tekst ze zdjęcia (OCR)!');
                 } else if (ext === 'pdf' && window.pdfjsLib) {
                     const buf = await file.arrayBuffer();
@@ -2296,10 +2301,10 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                         if (!ocrCollected.trim()) {
                             throw new Error('Nie udało się odczytać tekstu z zeskanowanego PDF-a.');
                         }
-                        loadDocument(name, ocrCollected, null, true, pdfChapters);
+                        loadDocument(name, ocrCollected, 1, true, pdfChapters);
                         showToast(`Odczytano zeskanowany PDF (${ocrPagesLimit} str. OCR) i zapisano w chmurze!`);
                     } else {
-                        loadDocument(name, full, null, true, pdfChapters);
+                        loadDocument(name, full, 1, true, pdfChapters);
                     }
                 } else if (ext === 'epub' && window.JSZip) {
                     const buf = await file.arrayBuffer();
@@ -2327,7 +2332,6 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                         return allZipKeys.find(k => k.toLowerCase().endsWith('/' + tail) || k.toLowerCase() === tail) || null;
                     };
 
-                    // 1. Odczyt manifestu EPUB (container.xml -> content.opf -> spine + toc.ncx / nav)
                     let orderedChapterPaths = [];
                     const navTitleByZipKey = new Map();
 
@@ -2365,7 +2369,6 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                                         }
                                     });
 
-                                    // Parsuj tytuły rozdziałów z toc.ncx lub nav.xhtml
                                     if (ncxKey && zip.files[ncxKey]) {
                                         const ncxXml = await zip.files[ncxKey].async('string');
                                         const ncxDoc = new DOMParser().parseFromString(ncxXml, 'application/xml');
@@ -2408,7 +2411,6 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                         console.warn('EPUB spine fallback:', spineErr);
                     }
 
-                    // 2. Fallback: wszystkie pliki dokumentów wewnątrz archiwum EPUB
                     if (orderedChapterPaths.length === 0) {
                         orderedChapterPaths = allZipKeys
                             .filter(k => /\.(xhtml|html|htm|xml)$/i.test(k) && !/^(meta-inf|mimetype|toc\.ncx)/i.test(k) && !/\.opf$/i.test(k))
@@ -2487,7 +2489,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                     if (!full.trim()) {
                         throw new Error('Nie znaleziono tekstu w pliku EPUB.');
                     }
-                    loadDocument(name, full, null, true, epubChapters);
+                    loadDocument(name, full, 1, true, epubChapters);
                     showToast(`Wczytano książkę EPUB (${state.pages.length} stron, ${epubChapters.length} rozdz.)!`);
                 } else {
                     showToast('Obsługiwane formaty to PDF (również skany), EPUB, TXT oraz zdjęcia JPG/PNG.');
@@ -2552,7 +2554,6 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             loadDocument(SAMPLE_BOOK_TITLE, SAMPLE_NORWEGIAN_TEXT, null, false, []);
             tryAutoResumeLastCloudBook();
 
-            // Automatyczne dopasowanie stron przy zmianie rozmiaru okna / obróceniu iPada lub iPhone'a
             let resizeTimer = null;
             window.addEventListener('resize', () => {
                 clearTimeout(resizeTimer);
@@ -2946,7 +2947,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                 try {
                     const prompt = `Napisz wciągające, bogate w dialogi i naturalne słownictwo opowiadanie w języku ${langName} na poziomie ${level} na temat: "${topic}". Podziel tekst na 4 wyraźne rozdziały (ok. 1100-1400 słów łącznie), używaj naturalnego języka codziennego. Zwróć wyłącznie sam tekst opowiadania po ${langName} (bez polskich komentarzy).`;
                     const storyText = await callGemini(prompt, false);
-                    loadDocument(`${topic} (${level})`, storyText);
+                    loadDocument(`${topic} (${level})`, storyText, 1, true, []);
                     showToast(`Wygenerowano i zapisano w chmurze: ${topic}`);
                 } catch (err) {
                     showToast(`Błąd generatora AI: ${err.message}`);
@@ -2963,7 +2964,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                     return;
                 }
                 $('library-modal').classList.add('hidden');
-                loadDocument(title, text);
+                loadDocument(title, text, 1, true, []);
             });
 
             $('file-upload-input')?.addEventListener('change', (e) => {
