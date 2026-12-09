@@ -284,12 +284,13 @@
     </div>
 
     <!-- GŁÓWNY OBSZAR ROBOCZY: ZAMKNIĘTY W JEDNYM OKNIE (PC, IPAD, IPHONE) -->
-    <main class="flex-1 min-h-0 max-w-7xl w-full mx-auto px-2.5 sm:px-5 pt-2.5 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] md:pb-3 grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4 overflow-hidden">
+    <main class="flex-1 min-h-0 max-w-7xl w-full mx-auto px-2.5 sm:px-5 pt-2.5 pb-[calc(6.25rem+env(safe-area-inset-bottom,0px))] md:pb-3 grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4 overflow-hidden">
 
         <!-- LEWA KOLUMNA: CZYTNIK KSIĄŻKI -->
         <section id="reader-section" class="md:col-span-7 xl:col-span-8 h-full min-h-0 flex flex-col gap-2 overflow-hidden">
             <div style="background-color: var(--bg-surface); border-color: var(--border-color);" class="shrink-0 p-2 rounded-2xl border flex items-center justify-between gap-1.5 shadow-sm">
                 <div class="flex items-center gap-1 sm:gap-1.5">
+                    <button type="button" id="first-page-btn" style="background-color: var(--bg-elevated);" class="min-h-[36px] px-2 rounded-xl text-xs font-bold disabled:opacity-40" title="Początek książki (Strona 1)">⏮</button>
                     <button type="button" id="prev-page-btn" style="background-color: var(--bg-elevated);" class="min-h-[36px] px-2.5 rounded-xl text-xs font-bold disabled:opacity-40">‹</button>
                     <div class="flex items-center gap-1 text-xs font-semibold">
                         <input type="number" id="page-number-input" min="1" value="1" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="w-12 sm:w-14 text-center py-1 rounded-lg border font-bold focus:outline-none">
@@ -350,7 +351,7 @@
         </section>
 
         <!-- PRAWA KOLUMNA: TUTOR JĘZYKOWY -->
-        <aside id="tutor-panel" style="background-color: var(--bg-surface); border-color: var(--accent);" class="fixed inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] z-40 translate-y-[130%] transition-transform duration-250 md:static md:translate-y-0 md:col-span-5 xl:col-span-4 md:h-full md:min-h-0 rounded-t-3xl md:rounded-3xl border-t-2 md:border shadow-2xl md:shadow-sm p-3.5 sm:p-4 max-h-[45dvh] md:max-h-none flex flex-col overflow-hidden">
+        <aside id="tutor-panel" style="background-color: var(--bg-surface); border-color: var(--accent);" class="fixed inset-x-0 bottom-[calc(5.35rem+env(safe-area-inset-bottom,0px))] z-40 translate-y-[130%] transition-transform duration-250 md:static md:translate-y-0 md:col-span-5 xl:col-span-4 md:h-full md:min-h-0 rounded-t-3xl md:rounded-3xl border-t-2 md:border shadow-2xl md:shadow-sm p-3.5 sm:p-4 max-h-[45dvh] md:max-h-none flex flex-col overflow-hidden">
             <div class="shrink-0 flex items-center justify-between pb-2 mb-2 border-b" style="border-color: var(--border-color);">
                 <div class="flex items-center gap-2">
                     <div style="background-color: var(--accent-soft); color: var(--accent);" class="w-7 h-7 rounded-xl flex items-center justify-center">
@@ -437,7 +438,7 @@
     </main>
 
     <!-- PASEK AKCJI DLA ZAZNACZONEGO FRAGMENTU TEKSTU -->
-    <div id="selection-action-bar" class="hidden fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:bottom-5 left-1/2 -translate-x-1/2 z-50 px-3 py-2 rounded-2xl bg-neutral-900/95 text-white border border-amber-500/40 shadow-2xl flex items-center gap-2 animate-fade-up">
+    <div id="selection-action-bar" class="hidden fixed bottom-[calc(5.85rem+env(safe-area-inset-bottom,0px))] md:bottom-5 left-1/2 -translate-x-1/2 z-50 px-3 py-2 rounded-2xl bg-neutral-900/95 text-white border border-amber-500/40 shadow-2xl flex items-center gap-2 animate-fade-up">
         <button type="button" id="translate-selection-btn" style="background-color: var(--accent);" class="px-3 py-1.5 rounded-xl text-xs font-bold text-white flex items-center gap-1">
             <i data-lucide="languages" class="w-3.5 h-3.5"></i>
             <span data-i18n="btn_translate_sel">Oversett utvalg</span>
@@ -517,135 +518,66 @@
     <div id="library-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
         <div style="background-color: var(--bg-surface); border-color: var(--border-color);" class="w-full max-w-2xl rounded-3xl border shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-fade-up">
             <div style="border-color: var(--border-color);" class="px-5 sm:px-6 py-4 border-b flex items-center justify-between">
-                <div class="flex items-center gap-2.5">
-                    <i data-lucide="library" class="w-5 h-5" style="color: var(--accent);"></i>
-                    <h2 data-i18n="modal_lib_title" class="text-lg font-bold">Mine bøker og bibliotek</h2>
+                <div class="flex items-center gap-3">
+                    <i data-lucide="library" class="w-6 h-6" style="color: var(--accent);"></i>
+                    <h2 data-i18n="modal_lib_title" class="text-lg sm:text-xl font-bold">Mine bøker og bibliotek</h2>
                 </div>
-                <button type="button" id="close-library-modal" style="background-color: var(--bg-elevated);" class="touch-target rounded-xl text-sm font-bold">✕</button>
+                <button type="button" id="close-library-modal" style="background-color: var(--bg-elevated);" class="touch-target rounded-xl text-base font-bold">✕</button>
             </div>
 
-            <div style="border-color: var(--border-color);" class="px-5 sm:px-6 pt-3 border-b flex gap-5 text-sm font-bold">
+            <div style="border-color: var(--border-color);" class="px-5 sm:px-6 pt-3 border-b flex gap-5 text-sm sm:text-base font-bold">
                 <button type="button" id="tab-lib-books" data-i18n="tab_lib_books" style="border-color: var(--accent); color: var(--accent);" class="pb-2.5 border-b-2">Bøker og filer</button>
                 <button type="button" id="tab-lib-paste" data-i18n="tab_lib_paste" style="color: var(--text-secondary);" class="pb-2.5 border-b-2 border-transparent">Lim inn egen tekst</button>
             </div>
 
             <div class="p-4 sm:p-6 overflow-y-auto flex-1 space-y-5">
                 <div id="lib-books-view" class="space-y-5">
-                    <div style="background-color: var(--bg-elevated); border-color: var(--accent);" class="p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div class="space-y-1">
-                            <p data-i18n="lib_upload_title" class="text-sm font-bold">Last opp PDF (også skannet OCR), EPUB, TXT eller bilde</p>
-                            <p data-i18n="lib_upload_desc" style="color: var(--text-secondary);" class="text-xs leading-relaxed">Boken lagres i skyen og er tilgjengelig på PC, iPad og iPhone.</p>
+                    <div style="background-color: var(--bg-elevated); border-color: var(--accent);" class="p-4 sm:p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+                        <div class="space-y-1.5">
+                            <p data-i18n="lib_upload_title" class="text-base font-bold leading-snug">Last opp PDF (også skannet OCR), EPUB, TXT eller bilde</p>
+                            <p data-i18n="lib_upload_desc" style="color: var(--text-secondary);" class="text-xs sm:text-sm leading-relaxed">Boken lagres i skyen og er tilgjengelig på PC, iPad og iPhone.</p>
                         </div>
-                        <label for="file-upload-input" data-i18n="btn_choose_file" style="background-color: var(--accent); color: #fff;" class="px-5 py-2.5 rounded-xl text-sm font-bold cursor-pointer text-center shrink-0">
+                        <label for="file-upload-input" data-i18n="btn_choose_file" style="background-color: var(--accent); color: #fff;" class="px-5 py-3 rounded-xl text-sm sm:text-base font-bold cursor-pointer text-center shrink-0">
                             Velg fil
                         </label>
                     </div>
 
-                    <div id="cloud-books-section" class="space-y-2.5">
+                    <div id="cloud-books-section" class="space-y-3">
                         <div class="flex items-center justify-between gap-2">
-                            <p data-i18n="lib_cloud_shelf" style="color: var(--text-secondary);" class="text-xs font-bold uppercase tracking-wider">Din bokhylle i skyen:</p>
-                            <button type="button" id="sync-books-now-btn" data-i18n="btn_sync_now" style="background-color: var(--accent-soft); color: var(--accent);" class="px-3 py-1.5 rounded-lg text-xs font-bold">Synkroniser nå</button>
+                            <p data-i18n="lib_cloud_shelf" style="color: var(--text-secondary);" class="text-xs sm:text-sm font-bold uppercase tracking-wider">Din bokhylle i skyen:</p>
+                            <button type="button" id="sync-books-now-btn" data-i18n="btn_sync_now" style="background-color: var(--accent-soft); color: var(--accent);" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold">Synkroniser nå</button>
                         </div>
-                        <p id="cloud-books-status-hint" style="color: var(--text-secondary);" class="text-xs"></p>
-                        <div id="cloud-books-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+                        <p id="cloud-books-status-hint" style="color: var(--text-secondary);" class="text-xs sm:text-sm"></p>
+                        <div id="cloud-books-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
                     </div>
 
-                    <div class="space-y-2.5">
-                        <p data-i18n="lib_starter_books" style="color: var(--text-secondary);" class="text-xs font-bold uppercase tracking-wider">Innebygde starthistorier:</p>
-                        <div id="instant-books-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+                    <div class="space-y-3">
+                        <p data-i18n="lib_starter_books" style="color: var(--text-secondary);" class="text-xs sm:text-sm font-bold uppercase tracking-wider">Innebygde starthistorier:</p>
+                        <div id="instant-books-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
                     </div>
 
-                    <div style="background-color: var(--accent-soft); border-color: var(--accent);" class="p-4 rounded-2xl border space-y-2.5">
-                        <p style="color: var(--accent);" class="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
-                            <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    <div style="background-color: var(--accent-soft); border-color: var(--accent);" class="p-4 sm:p-5 rounded-2xl border space-y-3">
+                        <p style="color: var(--accent);" class="text-xs sm:text-sm font-bold uppercase tracking-wider flex items-center gap-2">
+                            <i data-lucide="sparkles" class="w-5 h-5"></i>
                             <span data-i18n="lib_ai_story_title">Generer en lengre bok / historie med AI:</span>
                         </p>
-                        <div class="flex flex-col sm:flex-row gap-2">
-                            <input type="text" id="ai-story-topic-input" placeholder="F.eks. Krim i Oslo, Reise i Norge..." style="background-color: var(--bg-surface); border-color: var(--border-color);" class="flex-1 px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none">
-                            <select id="ai-story-level-select" style="background-color: var(--bg-surface); border-color: var(--border-color);" class="px-3 py-2.5 rounded-xl border text-sm font-bold">
+                        <div class="flex flex-col sm:flex-row gap-2.5">
+                            <input type="text" id="ai-story-topic-input" placeholder="F.eks. Krim i Oslo, Reise i Norge..." style="background-color: var(--bg-surface); border-color: var(--border-color);" class="flex-1 px-4 py-3 rounded-xl border text-sm sm:text-base focus:outline-none">
+                            <select id="ai-story-level-select" style="background-color: var(--bg-surface); border-color: var(--border-color);" class="px-3.5 py-3 rounded-xl border text-sm sm:text-base font-bold">
                                 <option value="A2">Nivå A2</option>
                                 <option value="B1" selected>Nivå B1</option>
                                 <option value="B2">Nivå B2</option>
                             </select>
-                            <button type="button" id="ai-generate-story-btn" data-i18n="btn_generate" style="background-color: var(--accent); color: #fff;" class="px-4 py-2.5 rounded-xl text-sm font-bold shrink-0">Generer</button>
+                            <button type="button" id="ai-generate-story-btn" data-i18n="btn_generate" style="background-color: var(--accent); color: #fff;" class="px-5 py-3 rounded-xl text-sm sm:text-base font-bold shrink-0">Generer</button>
                         </div>
                     </div>
                 </div>
 
-                <div id="lib-paste-view" class="hidden space-y-3.5">
-                    <label data-i18n="paste_label" class="text-sm font-bold">Lim inn egen tekst, artikkel eller bokkapittel:</label>
-                    <input type="text" id="paste-title-input" placeholder="Tittel..." style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="w-full px-4 py-3 rounded-xl border text-sm focus:outline-none">
-                    <textarea id="paste-content-input" rows="7" placeholder="..." style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="w-full p-4 rounded-xl border text-sm focus:outline-none"></textarea>
-                    <button type="button" id="load-pasted-text-btn" data-i18n="btn_open_and_save" style="background-color: var(--accent); color: #fff;" class="w-full py-3 rounded-xl text-sm font-bold">Åpne i leseren og lagre i skyen</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL BIBLIOTEKI -->
-    <div id="library-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-        <div style="background-color: var(--bg-surface); border-color: var(--border-color);" class="w-full max-w-2xl rounded-3xl border shadow-2xl overflow-hidden flex flex-col max-h-[88vh] animate-fade-up">
-            <div style="border-color: var(--border-color);" class="px-4 sm:px-6 py-3.5 border-b flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                    <i data-lucide="library" class="w-5 h-5" style="color: var(--accent);"></i>
-                    <h2 data-i18n="modal_lib_title" class="text-base font-bold">Mine bøker og bibliotek</h2>
-                </div>
-                <button type="button" id="close-library-modal" style="background-color: var(--bg-elevated);" class="touch-target rounded-xl text-xs font-bold">✕</button>
-            </div>
-
-            <div style="border-color: var(--border-color);" class="px-4 sm:px-6 pt-3 border-b flex gap-4 text-xs font-bold">
-                <button type="button" id="tab-lib-books" data-i18n="tab_lib_books" style="border-color: var(--accent); color: var(--accent);" class="pb-2.5 border-b-2">Bøker og filer</button>
-                <button type="button" id="tab-lib-paste" data-i18n="tab_lib_paste" style="color: var(--text-secondary);" class="pb-2.5 border-b-2 border-transparent">Lim inn egen tekst</button>
-            </div>
-
-            <div class="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4">
-                <div id="lib-books-view" class="space-y-4">
-                    <div style="background-color: var(--bg-elevated); border-color: var(--accent);" class="p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                        <div class="space-y-0.5">
-                            <p data-i18n="lib_upload_title" class="text-xs font-bold">Last opp PDF (også skannet OCR), EPUB, TXT eller bilde</p>
-                            <p data-i18n="lib_upload_desc" style="color: var(--text-secondary);" class="text-[11px]">Boken lagres i skyen og er tilgjengelig på PC, iPad og iPhone.</p>
-                        </div>
-                        <label for="file-upload-input" data-i18n="btn_choose_file" style="background-color: var(--accent); color: #fff;" class="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer text-center shrink-0">
-                            Velg fil
-                        </label>
-                    </div>
-
-                    <div id="cloud-books-section" class="space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <p data-i18n="lib_cloud_shelf" style="color: var(--text-secondary);" class="text-[11px] font-bold uppercase tracking-wider">Din bokhylle i skyen:</p>
-                            <button type="button" id="sync-books-now-btn" data-i18n="btn_sync_now" style="background-color: var(--accent-soft); color: var(--accent);" class="px-2.5 py-1 rounded-lg text-[11px] font-bold">Synkroniser nå</button>
-                        </div>
-                        <p id="cloud-books-status-hint" style="color: var(--text-secondary);" class="text-[11px]"></p>
-                        <div id="cloud-books-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
-                    </div>
-
-                    <div class="space-y-1.5">
-                        <p data-i18n="lib_starter_books" style="color: var(--text-secondary);" class="text-[11px] font-bold uppercase tracking-wider">Innebygde starthistorier:</p>
-                        <div id="instant-books-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
-                    </div>
-
-                    <div style="background-color: var(--accent-soft); border-color: var(--accent);" class="p-3.5 rounded-2xl border space-y-2">
-                        <p style="color: var(--accent);" class="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5">
-                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-                            <span data-i18n="lib_ai_story_title">Generer en lengre bok / historie med AI:</span>
-                        </p>
-                        <div class="flex flex-col sm:flex-row gap-2">
-                            <input type="text" id="ai-story-topic-input" placeholder="F.eks. Krim i Oslo, Reise i Norge..." style="background-color: var(--bg-surface); border-color: var(--border-color);" class="flex-1 px-3 py-2 rounded-xl border text-xs focus:outline-none">
-                            <select id="ai-story-level-select" style="background-color: var(--bg-surface); border-color: var(--border-color);" class="px-2.5 py-2 rounded-xl border text-xs font-bold">
-                                <option value="A2">Nivå A2</option>
-                                <option value="B1" selected>Nivå B1</option>
-                                <option value="B2">Nivå B2</option>
-                            </select>
-                            <button type="button" id="ai-generate-story-btn" data-i18n="btn_generate" style="background-color: var(--accent); color: #fff;" class="px-3.5 py-2 rounded-xl text-xs font-bold shrink-0">Generer</button>
-                        </div>
-                    </div>
-                </div>
-
-                <div id="lib-paste-view" class="hidden space-y-3">
-                    <label data-i18n="paste_label" class="text-xs font-bold">Lim inn egen tekst, artikkel eller bokkapittel:</label>
-                    <input type="text" id="paste-title-input" placeholder="Tittel..." style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="w-full px-3.5 py-2.5 rounded-xl border text-xs focus:outline-none">
-                    <textarea id="paste-content-input" rows="7" placeholder="..." style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="w-full p-3.5 rounded-xl border text-xs focus:outline-none"></textarea>
-                    <button type="button" id="load-pasted-text-btn" data-i18n="btn_open_and_save" style="background-color: var(--accent); color: #fff;" class="w-full py-2.5 rounded-xl text-xs font-bold">Åpne i leseren og lagre i skyen</button>
+                <div id="lib-paste-view" class="hidden space-y-4">
+                    <label data-i18n="paste_label" class="text-sm sm:text-base font-bold">Lim inn egen tekst, artikkel eller bokkapittel:</label>
+                    <input type="text" id="paste-title-input" placeholder="Tittel..." style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="w-full px-4 py-3 rounded-xl border text-sm sm:text-base focus:outline-none">
+                    <textarea id="paste-content-input" rows="7" placeholder="..." style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="w-full p-4 rounded-xl border text-sm sm:text-base focus:outline-none"></textarea>
+                    <button type="button" id="load-pasted-text-btn" data-i18n="btn_open_and_save" style="background-color: var(--accent); color: #fff;" class="w-full py-3.5 rounded-xl text-sm sm:text-base font-bold">Åpne i leseren og lagre i skyen</button>
                 </div>
             </div>
         </div>
@@ -735,25 +667,25 @@
     </div>
 
     <!-- DOLNY PASEK NAWIGACJI MOBILNEJ -->
-    <nav style="background-color: var(--bg-surface); border-color: var(--border-color); padding-bottom: calc(0.45rem + env(safe-area-inset-bottom, 0px));" class="md:hidden fixed bottom-0 inset-x-0 z-40 border-t pt-1.5 px-1 grid grid-cols-5 items-center shadow-lg">
-        <button type="button" id="mob-nav-reader" class="py-1 flex flex-col items-center justify-center gap-1 text-[10px] font-bold leading-none" style="color: var(--accent);">
-            <i data-lucide="book-open" class="w-4 h-4 shrink-0"></i>
+    <nav style="background-color: var(--bg-surface); border-color: var(--border-color);" class="md:hidden fixed bottom-0 inset-x-0 z-40 border-t pt-2 pb-[max(1.35rem,calc(env(safe-area-inset-bottom,0px)+0.85rem))] px-1.5 grid grid-cols-5 items-center shadow-2xl">
+        <button type="button" id="mob-nav-reader" class="py-1.5 flex flex-col items-center justify-center gap-1.5 text-[11px] font-bold leading-none" style="color: var(--accent);">
+            <i data-lucide="book-open" class="w-5 h-5 shrink-0"></i>
             <span data-i18n="mob_reader">Leser</span>
         </button>
-        <button type="button" id="mob-nav-tutor" class="py-1 flex flex-col items-center justify-center gap-1 text-[10px] font-semibold leading-none" style="color: var(--text-secondary);">
-            <i data-lucide="sparkles" class="w-4 h-4 shrink-0"></i>
+        <button type="button" id="mob-nav-tutor" class="py-1.5 flex flex-col items-center justify-center gap-1.5 text-[11px] font-semibold leading-none" style="color: var(--text-secondary);">
+            <i data-lucide="sparkles" class="w-5 h-5 shrink-0"></i>
             <span data-i18n="mob_tutor">Oversett</span>
         </button>
-        <button type="button" id="mob-nav-trainer" class="py-1 flex flex-col items-center justify-center gap-1 text-[10px] font-semibold leading-none" style="color: var(--text-secondary);">
-            <i data-lucide="graduation-cap" class="w-4 h-4 shrink-0"></i>
+        <button type="button" id="mob-nav-trainer" class="py-1.5 flex flex-col items-center justify-center gap-1.5 text-[11px] font-semibold leading-none" style="color: var(--text-secondary);">
+            <i data-lucide="graduation-cap" class="w-5 h-5 shrink-0"></i>
             <span data-i18n="mob_trainer">Trener</span>
         </button>
-        <button type="button" id="mob-nav-vocab" class="py-1 flex flex-col items-center justify-center gap-1 text-[10px] font-semibold leading-none relative" style="color: var(--text-secondary);">
-            <i data-lucide="bookmark" class="w-4 h-4 shrink-0"></i>
+        <button type="button" id="mob-nav-vocab" class="py-1.5 flex flex-col items-center justify-center gap-1.5 text-[11px] font-semibold leading-none relative" style="color: var(--text-secondary);">
+            <i data-lucide="bookmark" class="w-5 h-5 shrink-0"></i>
             <span data-i18n="mob_vocab">Ordliste</span>
         </button>
-        <button type="button" id="mob-nav-library" class="py-1 flex flex-col items-center justify-center gap-1 text-[10px] font-semibold leading-none" style="color: var(--text-secondary);">
-            <i data-lucide="library" class="w-4 h-4 shrink-0"></i>
+        <button type="button" id="mob-nav-library" class="py-1.5 flex flex-col items-center justify-center gap-1.5 text-[11px] font-semibold leading-none" style="color: var(--text-secondary);">
+            <i data-lucide="library" class="w-5 h-5 shrink-0"></i>
             <span data-i18n="mob_books">Bøker</span>
         </button>
     </nav>
@@ -1391,9 +1323,10 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                 }
             });
             localStorage.setItem('lexipage_progress', JSON.stringify(state.readingProgress));
+            if (state.userManuallyOpenedBook) return;
             const currentKey = getBookKey(state.docTitle);
             const updatedCurrent = state.readingProgress[currentKey];
-            if (updatedCurrent) {
+            if (updatedCurrent && (updatedCurrent.updatedAt || 0) > (state.lastManualPageChangeAt || 0)) {
                 const targetPage = getSavedPageForBook(state.docTitle, state.pages.length || 1);
                 if (targetPage !== state.currentPage) {
                     state.currentPage = targetPage;
@@ -1497,19 +1430,25 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                     }
                 });
             }
-            if (list.length === 0) {
-                const headingRegex = /(?:^|\n{2,})((?:Kapittel|Chapter|Rozdział|Del|Bok|Part|Act|Akt|Scene|I+|V?I{0,3}|[0-9]{1,3})[^\n]{0,65})(?=\n{2,})/g;
-                let match;
-                while ((match = headingRegex.exec(text)) !== null) {
-                    const heading = match[1].trim();
-                    if (heading.length >= 2 && heading.length <= 70 && !/[.,;]$/.test(heading)) {
-                        list.push({ title: heading, offset: match.index });
+            if (list.length <= 1) {
+                const detected = [];
+                const lines = text.split('\n');
+                let runningOffset = 0;
+                const chapterPattern = /^(?:(?:Kapittel|Kap\.|Chapter|Ch\.|Rozdział|Del|Bok|Part|Act|Akt|Scene|Avsnitt)\s+[0-9IVXLCDM]+[^\n]{0,60}|[IVXLCDM]{1,6}\.?\s+[A-ZÆØÅÄÖÜ][^\n]{1,55}|[0-9]{1,3}\.\s+[A-ZÆØÅÄÖÜ][^\n]{1,55})$/;
+                for (let i = 0; i < lines.length; i++) {
+                    const trimmed = lines[i].trim();
+                    if (trimmed.length >= 2 && trimmed.length <= 72 && chapterPattern.test(trimmed)) {
+                        detected.push({ title: trimmed, offset: runningOffset });
                     }
-                    if (list.length >= 150) break;
+                    runningOffset += lines[i].length + 1;
+                    if (detected.length >= 180) break;
+                }
+                if (detected.length > list.length) {
+                    return detected;
                 }
             }
             if (list.length === 0) {
-                list.push({ title: 'Początek książki', offset: 0 });
+                list.push({ title: '1. Start', offset: 0 });
             }
             return list;
         }
@@ -1845,12 +1784,12 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                 card.style.borderColor = 'var(--border-color)';
                 card.className = 'p-4 rounded-2xl border flex items-center justify-between gap-2.5 hover:border-amber-500/60 transition';
                 card.innerHTML = `
-                    <button type="button" class="open-cloud-book-btn flex-1 min-w-0 text-left space-y-1">
-                        <p class="text-sm sm:text-base font-bold truncate">${book.title}</p>
-                        <p style="color: var(--text-secondary);" class="text-xs truncate">${langLabel}${pageInfo}</p>
+                    <button type="button" class="open-cloud-book-btn flex-1 min-w-0 text-left space-y-1.5 py-0.5">
+                        <p class="text-base sm:text-lg font-bold truncate leading-snug">${book.title}</p>
+                        <p style="color: var(--text-secondary);" class="text-xs sm:text-sm truncate">${langLabel}${pageInfo}</p>
                     </button>
-                    <button type="button" class="del-cloud-book-btn p-2 rounded-xl text-red-400 hover:bg-red-500/10 shrink-0" title="Delete">
-                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    <button type="button" class="del-cloud-book-btn p-2.5 rounded-xl text-red-400 hover:bg-red-500/10 shrink-0" title="Delete">
+                        <i data-lucide="trash-2" class="w-5 h-5"></i>
                     </button>
                 `;
 
@@ -1925,6 +1864,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
 
             $('page-number-input').value = state.currentPage;
             $('total-pages-display').textContent = total;
+            if ($('first-page-btn')) $('first-page-btn').disabled = state.currentPage <= 1;
             $('prev-page-btn').disabled = state.currentPage <= 1;
             $('next-page-btn').disabled = state.currentPage >= total;
             $('bottom-prev-btn').disabled = state.currentPage <= 1;
@@ -1978,6 +1918,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             const total = state.pages.length || 1;
             const target = Math.max(1, Math.min(total, parseInt(pageNum, 10) || 1));
             state.currentPage = target;
+            state.lastManualPageChangeAt = Date.now();
             $('full-page-translation-box').classList.add('hidden');
             clearRangeSelection();
             renderCurrentPage();
@@ -2030,6 +1971,16 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             return (found || paraText).trim();
         }
 
+        async function fetchWithTimeout(url, timeoutMs = 4200) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), timeoutMs);
+            try {
+                return await fetch(url, { signal: controller.signal });
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+
         async function translateWithGoogleTranslate(text, sourceLangCode, targetLangCode = null) {
             const clean = (text || '').trim();
             if (!clean) return '';
@@ -2037,7 +1988,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
 
             try {
                 const url1 = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sourceLangCode)}&tl=${encodeURIComponent(tl)}&dt=t&q=${encodeURIComponent(clean)}`;
-                const res1 = await fetch(url1);
+                const res1 = await fetchWithTimeout(url1, 4000);
                 if (res1.ok) {
                     const data1 = await res1.json();
                     if (Array.isArray(data1) && Array.isArray(data1[0])) {
@@ -2049,7 +2000,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
 
             try {
                 const url2 = `https://translate.googleapis.com/translate_a/single?client=dict-chrome-ex&sl=${encodeURIComponent(sourceLangCode)}&tl=${encodeURIComponent(tl)}&dt=t&q=${encodeURIComponent(clean)}`;
-                const res2 = await fetch(url2);
+                const res2 = await fetchWithTimeout(url2, 4000);
                 if (res2.ok) {
                     const data2 = await res2.json();
                     if (Array.isArray(data2) && Array.isArray(data2[0])) {
@@ -2060,7 +2011,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             } catch (e) {}
 
             const url3 = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean.slice(0, 480))}&langpair=${encodeURIComponent(sourceLangCode)}|${encodeURIComponent(tl)}`;
-            const res3 = await fetch(url3);
+            const res3 = await fetchWithTimeout(url3, 4500);
             if (res3.ok) {
                 const data3 = await res3.json();
                 const out3 = data3?.responseData?.translatedText;
@@ -2177,10 +2128,11 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             }
         }
 
-        function closeMobileTutor() {
-            if (window.innerWidth < 768) {
-                $('tutor-panel').classList.add('translate-y-[120%]');
-            }
+        function refreshIconsIn(el) {
+            if (!window.lucide || !el) return;
+            try {
+                lucide.createIcons({ nodes: [el] });
+            } catch (e) {}
         }
 
         function renderTutorCard(analysis) {
@@ -2204,13 +2156,13 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                 sentTrEl.classList.add('hidden');
             }
 
-            $('ai-grammar-note').textContent = analysis.grammarNote || 'Kliknij „Wyjaśnij z AI”, aby poznać budowę słowa i przykłady.';
+            $('ai-grammar-note').textContent = analysis.grammarNote || t('quick_note');
 
             const exList = $('ai-examples-list');
             exList.innerHTML = '';
             const examples = analysis.examples || [];
             if (examples.length === 0) {
-                exList.innerHTML = `<p style="color: var(--text-secondary);" class="text-[11px]">Kliknij „Wyjaśnij z AI”, aby wygenerować przykładowe zdania.</p>`;
+                exList.innerHTML = `<p style="color: var(--text-secondary);" class="text-[11px]">${t('ex_hint')}</p>`;
             } else {
                 examples.forEach((ex) => {
                     const div = document.createElement('div');
@@ -2229,8 +2181,8 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                     div.querySelector('.speak-ex-btn').addEventListener('click', () => speakText(ex.target));
                     exList.appendChild(div);
                 });
+                refreshIconsIn(exList);
             }
-            if (window.lucide) lucide.createIcons();
         }
 
         async function analyzeSelectionOrWord(wordOrPhrase, contextSentence, isPhrase = false, forceAi = false) {
@@ -2504,10 +2456,10 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                 btn.type = 'button';
                 btn.style.backgroundColor = 'var(--bg-elevated)';
                 btn.style.borderColor = 'var(--border-color)';
-                btn.className = 'p-4 rounded-2xl border text-left hover:border-amber-500/60 transition space-y-1';
+                btn.className = 'p-4 sm:p-5 rounded-2xl border text-left hover:border-amber-500/60 transition space-y-1.5';
                 btn.innerHTML = `
-                    <p class="text-sm sm:text-base font-bold truncate">${book.title}</p>
-                    <p style="color: var(--text-secondary);" class="text-xs truncate">${book.author}</p>
+                    <p class="text-base sm:text-lg font-bold truncate leading-snug">${book.title}</p>
+                    <p style="color: var(--text-secondary);" class="text-xs sm:text-sm truncate">${book.author}</p>
                 `;
                 btn.addEventListener('click', () => {
                     state.learningLang = book.lang;
@@ -2653,6 +2605,17 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                     const zip = await JSZip.loadAsync(buf);
                     const allZipKeys = Object.keys(zip.files).filter(k => !zip.files[k].dir);
 
+                    const normalizeZipPath = (rawPath) => {
+                        const parts = rawPath.replace(/\\/g, '/').split('/');
+                        const stack = [];
+                        for (const p of parts) {
+                            if (!p || p === '.') continue;
+                            if (p === '..') stack.pop();
+                            else stack.push(p);
+                        }
+                        return stack.join('/');
+                    };
+
                     const resolveZipKey = (baseDir, href) => {
                         if (!href) return null;
                         const cleanHref = href.split('#')[0].trim();
@@ -2661,13 +2624,13 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                         try { decodedHref = decodeURIComponent(cleanHref); } catch (e) {}
 
                         const candidates = [
-                            (baseDir + cleanHref).replace(/^\.\//, ''),
-                            (baseDir + decodedHref).replace(/^\.\//, ''),
-                            cleanHref.replace(/^\.\//, ''),
-                            decodedHref.replace(/^\.\//, '')
+                            normalizeZipPath(baseDir + cleanHref),
+                            normalizeZipPath(baseDir + decodedHref),
+                            normalizeZipPath(cleanHref),
+                            normalizeZipPath(decodedHref)
                         ];
                         for (const cand of candidates) {
-                            const exact = allZipKeys.find(k => k.toLowerCase() === cand.toLowerCase());
+                            const exact = allZipKeys.find(k => normalizeZipPath(k).toLowerCase() === cand.toLowerCase());
                             if (exact) return exact;
                         }
                         const tail = decodedHref.split('/').pop().toLowerCase();
@@ -2675,7 +2638,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                     };
 
                     let orderedChapterPaths = [];
-                    const navTitleByZipKey = new Map();
+                    const navItemsByZipKey = new Map();
 
                     try {
                         const containerKey = allZipKeys.find(k => k.toLowerCase() === 'meta-inf/container.xml');
@@ -2711,6 +2674,15 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                                         }
                                     });
 
+                                    const pushNavTarget = (baseDir, rawSrc, label) => {
+                                        if (!label || !rawSrc) return;
+                                        const [filePart, fragPart] = rawSrc.split('#');
+                                        const targetKey = resolveZipKey(baseDir, filePart);
+                                        if (!targetKey) return;
+                                        if (!navItemsByZipKey.has(targetKey)) navItemsByZipKey.set(targetKey, []);
+                                        navItemsByZipKey.get(targetKey).push({ label, fragment: fragPart || '' });
+                                    };
+
                                     if (ncxKey && zip.files[ncxKey]) {
                                         const ncxXml = await zip.files[ncxKey].async('string');
                                         const ncxDoc = new DOMParser().parseFromString(ncxXml, 'application/xml');
@@ -2718,10 +2690,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                                         ncxDoc.querySelectorAll('navPoint').forEach(np => {
                                             const label = np.querySelector('navLabel > text')?.textContent?.trim();
                                             const src = np.querySelector('content')?.getAttribute('src');
-                                            const targetKey = resolveZipKey(ncxDir, src);
-                                            if (label && targetKey && !navTitleByZipKey.has(targetKey)) {
-                                                navTitleByZipKey.set(targetKey, label);
-                                            }
+                                            pushNavTarget(ncxDir, src, label);
                                         });
                                     } else if (navKey && zip.files[navKey]) {
                                         const navHtml = await zip.files[navKey].async('string');
@@ -2729,10 +2698,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                                         const navDir = navKey.includes('/') ? navKey.slice(0, navKey.lastIndexOf('/') + 1) : '';
                                         navDoc.querySelectorAll('nav a[href]').forEach(a => {
                                             const label = a.textContent?.trim();
-                                            const targetKey = resolveZipKey(navDir, a.getAttribute('href'));
-                                            if (label && targetKey && !navTitleByZipKey.has(targetKey)) {
-                                                navTitleByZipKey.set(targetKey, label);
-                                            }
+                                            pushNavTarget(navDir, a.getAttribute('href'), label);
                                         });
                                     }
 
@@ -2753,27 +2719,48 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                         console.warn('EPUB spine fallback:', spineErr);
                     }
 
-                    if (orderedChapterPaths.length === 0) {
-                        orderedChapterPaths = allZipKeys
-                            .filter(k => /\.(xhtml|html|htm|xml)$/i.test(k) && !/^(meta-inf|mimetype|toc\.ncx)/i.test(k) && !/\.opf$/i.test(k))
-                            .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+                    const allHtmlKeys = allZipKeys
+                        .filter(k => /\.(xhtml|html|htm|xml)$/i.test(k) && !/^(meta-inf|mimetype|toc\.ncx)/i.test(k) && !/\.(opf|ncx)$/i.test(k))
+                        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+                    if (orderedChapterPaths.length <= 1 && allHtmlKeys.length > orderedChapterPaths.length) {
+                        orderedChapterPaths = allHtmlKeys;
                     }
 
-                    const extractParagraphsFromMarkup = (rawMarkup) => {
+                    const extractParagraphsFromMarkup = (rawMarkup, navEntries = []) => {
                         let docParsed = new DOMParser().parseFromString(rawMarkup, 'text/html');
                         let rootNode = docParsed.body;
                         if (!rootNode || !(rootNode.textContent || '').trim()) {
                             docParsed = new DOMParser().parseFromString(rawMarkup, 'application/xml');
                             rootNode = docParsed.documentElement;
                         }
-                        if (!rootNode) return { text: '', firstHeading: '' };
+                        if (!rootNode) return { text: '', firstHeading: '', anchorOffsets: [] };
 
                         rootNode.querySelectorAll('script, style').forEach(el => el.remove());
                         const firstHeading = rootNode.querySelector('h1, h2, h3')?.textContent?.replace(/\s+/g, ' ')?.trim() || '';
 
+                        const anchorLabelMap = new Map();
+                        navEntries.forEach(entry => {
+                            if (entry.fragment && !anchorLabelMap.has(entry.fragment)) {
+                                anchorLabelMap.set(entry.fragment, entry.label);
+                            }
+                        });
+
                         const blockTags = new Set(['P', 'DIV', 'SECTION', 'ARTICLE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'BLOCKQUOTE', 'PRE', 'TR']);
                         const chunks = [];
+                        const anchorOffsets = [];
+                        let runningLen = 0;
                         let currentLine = '';
+
+                        const flushLine = () => {
+                            const clean = currentLine.replace(/\s+/g, ' ').trim();
+                            if (clean) {
+                                if (chunks.length > 0) runningLen += 2;
+                                chunks.push(clean);
+                                runningLen += clean.length;
+                            }
+                            currentLine = '';
+                        };
 
                         const walk = (node) => {
                             if (node.nodeType === Node.TEXT_NODE) {
@@ -2781,36 +2768,35 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                                 return;
                             }
                             if (node.nodeType !== Node.ELEMENT_NODE) return;
+
+                            const elId = node.getAttribute('id') || node.getAttribute('name');
+                            if (elId && anchorLabelMap.has(elId)) {
+                                flushLine();
+                                anchorOffsets.push({ title: anchorLabelMap.get(elId), relOffset: runningLen });
+                                anchorLabelMap.delete(elId);
+                            }
+
                             const tag = node.tagName.toUpperCase();
                             if (tag === 'BR') {
-                                if (currentLine.trim()) chunks.push(currentLine.replace(/\s+/g, ' ').trim());
-                                currentLine = '';
+                                flushLine();
                                 return;
                             }
                             const isBlock = blockTags.has(tag);
-                            if (isBlock && currentLine.trim()) {
-                                chunks.push(currentLine.replace(/\s+/g, ' ').trim());
-                                currentLine = '';
-                            }
+                            if (isBlock) flushLine();
                             for (const child of node.childNodes) {
                                 walk(child);
                             }
-                            if (isBlock && currentLine.trim()) {
-                                chunks.push(currentLine.replace(/\s+/g, ' ').trim());
-                                currentLine = '';
-                            }
+                            if (isBlock) flushLine();
                         };
 
                         walk(rootNode);
-                        if (currentLine.trim()) {
-                            chunks.push(currentLine.replace(/\s+/g, ' ').trim());
-                        }
+                        flushLine();
 
                         const textOut = chunks.length > 0
                             ? chunks.join('\n\n')
                             : (rootNode.textContent || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
 
-                        return { text: textOut, firstHeading };
+                        return { text: textOut, firstHeading, anchorOffsets };
                     };
 
                     let full = '';
@@ -2819,10 +2805,19 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
 
                     for (const f of orderedChapterPaths) {
                         const raw = await zip.files[f].async('string');
-                        const { text: chapterText, firstHeading } = extractParagraphsFromMarkup(raw);
+                        const navEntries = navItemsByZipKey.get(f) || [];
+                        const { text: chapterText, firstHeading, anchorOffsets } = extractParagraphsFromMarkup(raw, navEntries);
                         if (chapterText && chapterText.length > 15) {
-                            const chTitle = navTitleByZipKey.get(f) || firstHeading || `Rozdział ${chIdx}`;
-                            epubChapters.push({ title: chTitle, offset: full.length });
+                            const baseOffset = full.length;
+                            if (anchorOffsets.length > 1) {
+                                anchorOffsets.forEach(a => {
+                                    epubChapters.push({ title: a.title, offset: baseOffset + a.relOffset });
+                                });
+                            } else {
+                                const topNavLabel = navEntries[0]?.label;
+                                const chTitle = topNavLabel || firstHeading || `Rozdział ${chIdx}`;
+                                epubChapters.push({ title: chTitle, offset: baseOffset });
+                            }
                             full += chapterText + '\n\n';
                             chIdx++;
                         }
@@ -2832,7 +2827,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                         throw new Error('Nie znaleziono tekstu w pliku EPUB.');
                     }
                     loadDocument(name, full, 1, true, epubChapters);
-                    showToast(`Wczytano książkę EPUB (${state.pages.length} stron, ${epubChapters.length} rozdz.)!`);
+                    showToast(`Wczytano książkę EPUB (${state.pages.length} stron, ${state.resolvedChapters.length} rozdz.)!`);
                 } else {
                     showToast('Obsługiwane formaty to PDF (również skany), EPUB, TXT oraz zdjęcia JPG/PNG.');
                 }
@@ -3014,7 +3009,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                     showToast(`Błąd logowania: ${err.message}`);
                 }
             });
-
+            $('first-page-btn')?.addEventListener('click', () => goToPage(1));
             $('prev-page-btn')?.addEventListener('click', () => goToPage(state.currentPage - 1));
             $('next-page-btn')?.addEventListener('click', () => goToPage(state.currentPage + 1));
             $('bottom-prev-btn')?.addEventListener('click', () => goToPage(state.currentPage - 1));
