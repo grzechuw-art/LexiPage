@@ -1835,7 +1835,9 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                         window.cloudSync.setLastActiveBook(book.id).catch(() => {});
                     }
                     $('library-modal').classList.add('hidden');
-                    loadDocument(book.title, book.text, null, false, book.chapters || []);
+                    const savedProg = state.readingProgress[book.id];
+                    const startPage = (savedProg && savedProg.currentPage > 1) ? null : 1;
+                    loadDocument(book.title, book.text, startPage, false, book.chapters || []);
                     showToast(`Otwarto z chmury: ${book.title}`);
                 });
 
@@ -3072,7 +3074,10 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                 }
             });
 
-            $('first-page-btn')?.addEventListener('click', () => goToPage(1));
+            $('first-page-btn')?.addEventListener('click', () => {
+                goToPage(1);
+                showToast('Przejście na 1. stronę (początek książki)');
+            });
             $('prev-page-btn')?.addEventListener('click', () => goToPage(state.currentPage - 1));
             $('next-page-btn')?.addEventListener('click', () => goToPage(state.currentPage + 1));
             $('bottom-prev-btn')?.addEventListener('click', () => goToPage(state.currentPage - 1));
