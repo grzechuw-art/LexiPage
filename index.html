@@ -257,6 +257,7 @@
                 <div class="flex items-center gap-1.5">
                     <span data-i18n="set_font" style="color: var(--text-secondary);" class="text-xs font-semibold">Skrift:</span>
                     <button type="button" id="font-dec-btn" style="background-color: var(--bg-elevated);" class="w-10 h-10 rounded-xl font-bold text-base">A-</button>
+                    <input type="range" id="font-size-slider" min="13" max="30" step="1" value="18" class="w-24 sm:w-32 accent-amber-500 cursor-pointer">
                     <span id="font-size-label" class="text-xs font-mono w-11 text-center font-bold">18px</span>
                     <button type="button" id="font-inc-btn" style="background-color: var(--bg-elevated);" class="w-10 h-10 rounded-xl font-bold text-base">A+</button>
                 </div>
@@ -2879,7 +2880,11 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                 '--reader-font-family',
                 state.fontFamily === 'sans' ? "'Inter', sans-serif" : "'Lora', Georgia, serif"
             );
-            $('font-size-label').textContent = `${state.fontSize}px`;
+            if ($('font-size-label')) $('font-size-label').textContent = `${state.fontSize}px`;
+            if ($('font-size-slider')) $('font-size-slider').value = String(state.fontSize);
+        }
+
+        function bindAllUIEvents() {
             $('toggle-settings-btn')?.addEventListener('click', () => {
                 $('settings-drawer')?.classList.toggle('hidden');
             });
@@ -2901,23 +2906,19 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                 });
             });
 
-            $('font-dec-btn')?.addEventListener('click', () => {
-                state.fontSize = Math.max(13, state.fontSize - 1);
+            const setExactFontSize = (newSize) => {
+                const clamped = Math.max(13, Math.min(30, parseInt(newSize, 10) || 18));
+                if (clamped === state.fontSize) return;
+                state.fontSize = clamped;
                 localStorage.setItem('lexipage_font_size', String(state.fontSize));
                 applyThemeAndTypography();
-                repaginatePreservingPosition();
-            });
+                clearTimeout(window.__lexiFontPaginateTimer);
+                window.__lexiFontPaginateTimer = setTimeout(repaginatePreservingPosition, 90);
+            };
 
-            $('font-inc-btn')?.addEventListener('click', () => {
-                state.fontSize = Math.min(30, state.fontSize + 1);
-                localStorage.setItem('lexipage_font_size', String(state.fontSize));
-                applyThemeAndTypography();
-                repaginatePreservingPosition();
-            });
-
-            $('save-api-key-btn')?.addEventListener('click', () => {
-                const val = ($('gemini-api-key-input')?.value || '').trim();
-                state.apiKey = val;
+            $('font-dec-btn')?.addEventListener('click', () => setExactFontSize(state.fontSize - 1));
+            $('font-inc-btn')?.addEventListener('click', () => setExactFontSize(state.fontSize + 1));
+            $('font-size-slider')?.addEventListener('input', (e) => setExactFontSize(e.target.value));
                 cachedGeminiModels = null;
                 localStorage.setItem('lexipage_gemini_key', val);
                 updateApiKeyUI();
@@ -3555,6 +3556,7 @@ Return strictly JSON:
             if ($('learning-lang-select')) $('learning-lang-select').value = state.learningLang;
             if ($('target-lang-select')) $('target-lang-select').value = state.targetLang;
             applyThemeAndTypography();
+            bindAllUIEvents();
             updateTranslationToggleButtons();
             updateApiKeyUI();
             updateVocabBadge();
