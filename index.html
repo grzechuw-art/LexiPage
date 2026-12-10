@@ -694,8 +694,8 @@
     <!-- MODUŁ FIREBASE -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, GoogleAuthProvider, signInWithPopup, getRedirectResult, setPersistence, browserLocalPersistence, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, getDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, setPersistence, browserLocalPersistence, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, getDocs, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const defaultFirebaseConfig = {
             apiKey: "AIzaSyBLHuY6DJO5G0H7IQ5wsL3UwlDbs_3OH2w",
@@ -716,6 +716,7 @@
             user: null,
             signInGoogle: null,
             signOutUser: null,
+            forcePullFromCloud: null,
             saveVocabItem: null,
             deleteVocabItem: null,
             saveUserApiKey: null,
@@ -731,7 +732,15 @@
                 const app = initializeApp(firebaseConfig);
                 const auth = getAuth(app);
                 await setPersistence(auth, browserLocalPersistence).catch(() => {});
-                await getRedirectResult(auth).catch(() => {});
+
+                try {
+                    const redirectRes = await getRedirectResult(auth);
+                    if (redirectRes && redirectRes.user) {
+                        window.cloudSync.user = redirectRes.user;
+                    }
+                } catch (redirErr) {
+                    console.warn('Redirect auth info:', redirErr);
+                }
 
                 const db = getFirestore(app);
                 const googleProvider = new GoogleAuthProvider();
@@ -744,9 +753,22 @@
                     authInProgress = true;
                     try {
                         const res = await signInWithPopup(auth, googleProvider);
-                        if (res && res.user && typeof window.onAuthChangedUI === 'function') {
-                            window.onAuthChangedUI(res.user);
+                        if (res && res.user) {
+                            window.cloudSync.user = res.user;
+                            if (typeof window.onAuthChangedUI === 'function') {
+                                window.onAuthChangedUI(res.user);
+                            }
                         }
+                    } catch (err) {
+                        const code = err?.code || '';
+                        if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment' || code === 'auth/cancelled-popup-request') {
+                            await signInWithRedirect(auth, googleProvider);
+                            return;
+                        }
+                        if (code === 'auth/unauthorized-domain') {
+                            throw new Error(`Domena "${window.location.hostname}" nie jest dodana w Firebase Console → Authentication → Settings → Authorized domains.`);
+                        }
+                        throw err;
                     } finally {
                         authInProgress = false;
                     }
@@ -754,6 +776,25 @@
 
                 window.cloudSync.signOutUser = async () => {
                     await signOut(auth);
+                };
+
+                window.cloudSync.forcePullFromCloud = async () => {
+                    const user = auth.currentUser;
+                    if (!user || user.isAnonymous) {
+                        throw new Error('Najpierw kliknij przycisk Google u góry i zaloguj się na swoje konto.');
+                    }
+                    const booksSnap = await getDocs(collection(db, 'artifacts', appId, 'users', user.uid, 'books'));
+                    const rawDocs = [];
+                    booksSnap.forEach(d => rawDocs.push({ docId: d.id, ...d.data() }));
+                    if (typeof window.mergeCloudBooks === 'function') {
+                        window.mergeCloudBooks(rawDocs);
+                    }
+                    const progSnap = await getDocs(collection(db, 'artifacts', appId, 'users', user.uid, 'progress'));
+                    const progressMap = {};
+                    progSnap.forEach(d => { progressMap[d.id] = d.data(); });
+                    if (typeof window.mergeCloudReadingProgress === 'function') {
+                        window.mergeCloudReadingProgress(progressMap);
+                    }
                 };
 
                 let unsubVocab = null;
@@ -1541,7 +1582,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
 
                 const assembled = {
                     id: baseId,
-                    title: first.title || 'Uten tittel',
+                    title: first.title || 'Książka z chmury',
                     lang: first.lang || 'no',
                     text: fullText,
                     chapters: Array.isArray(first.chapters) ? first.chapters : [],
@@ -1549,9 +1590,13 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                 };
 
                 const idx = state.cloudBooks.findIndex(b => b.id === baseId);
-                if (idx === -1 || (assembled.updatedAt || 0) > (state.cloudBooks[idx].updatedAt || 0) || (assembled.text.length !== (state.cloudBooks[idx].text || '').length)) {
-                    if (idx >= 0) state.cloudBooks[idx] = assembled;
-                    else state.cloudBooks.unshift(assembled);
+                if (idx >= 0) {
+                    if ((assembled.updatedAt || 0) >= (state.cloudBooks[idx].updatedAt || 0)) {
+                        state.cloudBooks[idx] = assembled;
+                        changed = true;
+                    }
+                } else {
+                    state.cloudBooks.unshift(assembled);
                     changed = true;
                 }
             });
@@ -3227,9 +3272,19 @@ Return ONLY a JSON array:
                 }
             });
 
-            $('sync-books-now-btn').addEventListener('click', () => {
-                if (window.pushAllLocalBooksToCloud) window.pushAllLocalBooksToCloud();
-                showToast('Synkroniserer...', 'info');
+            $('sync-books-now-btn').addEventListener('click', async () => {
+                if (!window.cloudSync || !window.cloudSync.user || window.cloudSync.user.isAnonymous) {
+                    showToast('Du er ikke logget inn med Google. Trykk på Google-knappen øverst.', 'error');
+                    return;
+                }
+                showToast('Synkroniserer med skyen...', 'info');
+                try {
+                    if (window.pushAllLocalBooksToCloud) await window.pushAllLocalBooksToCloud();
+                    if (window.cloudSync.forcePullFromCloud) await window.cloudSync.forcePullFromCloud();
+                    showToast('Synkronisering fullført!', 'success');
+                } catch (err) {
+                    showToast(err.message || 'Synkroniseringsfeil', 'error');
+                }
             });
 
             const openVocab = () => {
@@ -3331,7 +3386,10 @@ Return ONLY a JSON array:
             $('mob-nav-tutor').addEventListener('click', openTutorDrawerMobile);
 
             $('google-auth-btn').addEventListener('click', async () => {
-                if (!window.cloudSync || !window.cloudSync.signInGoogle) return;
+                if (!window.cloudSync || !window.cloudSync.signInGoogle) {
+                    showToast('Firebase laster fortsatt, prøv igjen om et sekund.', 'info');
+                    return;
+                }
                 try {
                     if (window.cloudSync.user && !window.cloudSync.user.isAnonymous) {
                         await window.cloudSync.signOutUser();
