@@ -694,7 +694,7 @@
     <!-- MODUŁ FIREBASE -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, getRedirectResult, setPersistence, browserLocalPersistence, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, setDoc, getDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const defaultFirebaseConfig = {
@@ -730,6 +730,9 @@
                 const appId = typeof __app_id !== 'undefined' ? __app_id : 'lexipage-web';
                 const app = initializeApp(firebaseConfig);
                 const auth = getAuth(app);
+                await setPersistence(auth, browserLocalPersistence).catch(() => {});
+                await getRedirectResult(auth).catch(() => {});
+
                 const db = getFirestore(app);
                 const googleProvider = new GoogleAuthProvider();
                 googleProvider.setCustomParameters({ prompt: 'select_account' });
@@ -740,12 +743,9 @@
                     if (authInProgress) return;
                     authInProgress = true;
                     try {
-                        await signInWithPopup(auth, googleProvider);
-                    } catch (popupErr) {
-                        if (popupErr?.code === 'auth/popup-blocked') {
-                            await signInWithRedirect(auth, googleProvider);
-                        } else {
-                            throw popupErr;
+                        const res = await signInWithPopup(auth, googleProvider);
+                        if (res && res.user && typeof window.onAuthChangedUI === 'function') {
+                            window.onAuthChangedUI(res.user);
                         }
                     } finally {
                         authInProgress = false;
