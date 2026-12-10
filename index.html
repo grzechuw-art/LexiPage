@@ -3011,9 +3011,15 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                 }
             });
 
+            $('learning-lang-select')?.addEventListener('change', (e) => {
+                state.learningLang = e.target.value;
+                localStorage.setItem('lexipage_lang', state.learningLang);
+                applyInterfaceLanguage();
+            });
+
             $('google-auth-btn')?.addEventListener('click', async () => {
-                if (!window.cloudSync || !window.cloudSync.ready) {
-                    showToast('Ładowanie modułu logowania...');
+                if (!window.cloudSync || !window.cloudSync.signInGoogle) {
+                    showToast('Moduł logowania Google jeszcze się ładuje, spróbuj za sekundę.');
                     return;
                 }
                 try {
@@ -3022,12 +3028,12 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                         showToast('Wylogowano z konta Google.');
                     } else {
                         await window.cloudSync.signInGoogle();
-                        showToast('Zalogowano pomyślnie!');
                     }
                 } catch (err) {
-                    showToast(`Błąd logowania: ${err.message}`);
+                    showToast(`Błąd logowania Google: ${err?.message || err}`);
                 }
             });
+
             $('first-page-btn')?.addEventListener('click', () => goToPage(1));
             $('prev-page-btn')?.addEventListener('click', () => goToPage(state.currentPage - 1));
             $('next-page-btn')?.addEventListener('click', () => goToPage(state.currentPage + 1));
