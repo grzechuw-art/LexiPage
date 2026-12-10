@@ -2919,6 +2919,10 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             $('font-dec-btn')?.addEventListener('click', () => setExactFontSize(state.fontSize - 1));
             $('font-inc-btn')?.addEventListener('click', () => setExactFontSize(state.fontSize + 1));
             $('font-size-slider')?.addEventListener('input', (e) => setExactFontSize(e.target.value));
+
+            $('save-api-key-btn')?.addEventListener('click', () => {
+                const val = ($('gemini-api-key-input')?.value || '').trim();
+                state.apiKey = val;
                 cachedGeminiModels = null;
                 localStorage.setItem('lexipage_gemini_key', val);
                 updateApiKeyUI();
