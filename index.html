@@ -256,9 +256,9 @@
 
                 <div class="flex items-center gap-1.5">
                     <span data-i18n="set_font" style="color: var(--text-secondary);" class="text-xs font-semibold">Skrift:</span>
-                    <button type="button" id="font-dec-btn" style="background-color: var(--bg-elevated);" class="w-9 h-9 rounded-lg font-bold text-sm">A-</button>
-                    <span id="font-size-label" class="text-xs font-mono w-10 text-center">18px</span>
-                    <button type="button" id="font-inc-btn" style="background-color: var(--bg-elevated);" class="w-9 h-9 rounded-lg font-bold text-sm">A+</button>
+                    <button type="button" id="font-dec-btn" style="background-color: var(--bg-elevated);" class="w-10 h-10 rounded-xl font-bold text-base">A-</button>
+                    <span id="font-size-label" class="text-xs font-mono w-11 text-center font-bold">18px</span>
+                    <button type="button" id="font-inc-btn" style="background-color: var(--bg-elevated);" class="w-10 h-10 rounded-xl font-bold text-base">A+</button>
                 </div>
 
                 <div class="flex items-center gap-1.5">
@@ -290,7 +290,7 @@
         <section id="reader-section" class="md:col-span-7 xl:col-span-8 h-full min-h-0 flex flex-col gap-2 overflow-hidden">
             <div style="background-color: var(--bg-surface); border-color: var(--border-color);" class="shrink-0 p-2 rounded-2xl border flex items-center justify-between gap-1.5 shadow-sm">
                 <div class="flex items-center gap-1 sm:gap-1.5">
-                    <button type="button" id="first-page-btn" style="background-color: var(--bg-elevated);" class="min-h-[36px] px-2 rounded-xl text-xs font-bold disabled:opacity-40" title="Początek książki (Strona 1)">⏮</button>
+                    <button type="button" id="first-page-btn" style="background-color: var(--bg-elevated);" class="min-h-[36px] px-2.5 rounded-xl text-xs font-bold disabled:opacity-40" title="Strona 1">⏮ 1</button>
                     <button type="button" id="prev-page-btn" style="background-color: var(--bg-elevated);" class="min-h-[36px] px-2.5 rounded-xl text-xs font-bold disabled:opacity-40">‹</button>
                     <div class="flex items-center gap-1 text-xs font-semibold">
                         <input type="number" id="page-number-input" min="1" value="1" style="background-color: var(--bg-elevated); border-color: var(--border-color);" class="w-12 sm:w-14 text-center py-1 rounded-lg border font-bold focus:outline-none">
@@ -1241,6 +1241,8 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             cloudBooks: JSON.parse(localStorage.getItem('lexipage_cloud_books') || '[]'),
             lastActiveBookId: localStorage.getItem('lexipage_last_book_id') || '',
             userManuallyOpenedBook: false,
+            manualOpenTimestamp: 0,
+            lastManualPageChangeAt: 0,
             vocabFilterBook: '__CURRENT__',
             currentAnalysis: null,
             selectedText: '',
@@ -1250,6 +1252,24 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
         };
 
         const aiAnalysisCache = new Map();
+        try {
+            const savedAiCache = JSON.parse(localStorage.getItem('lexipage_ai_cache_v1') || '[]');
+            if (Array.isArray(savedAiCache)) {
+                savedAiCache.slice(-400).forEach(([k, v]) => aiAnalysisCache.set(k, v));
+            }
+        } catch (e) {}
+
+        function saveAiCacheEntry(key, val) {
+            aiAnalysisCache.set(key, val);
+            if (aiAnalysisCache.size > 450) {
+                const firstKey = aiAnalysisCache.keys().next().value;
+                aiAnalysisCache.delete(firstKey);
+            }
+            try {
+                localStorage.setItem('lexipage_ai_cache_v1', JSON.stringify(Array.from(aiAnalysisCache.entries())));
+            } catch (e) {}
+        }
+
         let cachedGeminiModels = null;
         let cachedGeminiKeyUsed = '';
 
@@ -1323,10 +1343,10 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                 }
             });
             localStorage.setItem('lexipage_progress', JSON.stringify(state.readingProgress));
-            if (state.userManuallyOpenedBook) return;
+            if (state.userManuallyOpenedBook || (Date.now() - (state.manualOpenTimestamp || 0) < 15000)) return;
             const currentKey = getBookKey(state.docTitle);
             const updatedCurrent = state.readingProgress[currentKey];
-            if (updatedCurrent && (updatedCurrent.updatedAt || 0) > (state.lastManualPageChangeAt || 0)) {
+            if (updatedCurrent && (updatedCurrent.updatedAt || 0) > (state.lastManualPageChangeAt || 0) + 2000) {
                 const targetPage = getSavedPageForBook(state.docTitle, state.pages.length || 1);
                 if (targetPage !== state.currentPage) {
                     state.currentPage = targetPage;
@@ -1794,6 +1814,8 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                 `;
 
                 card.querySelector('.open-cloud-book-btn').addEventListener('click', () => {
+                    state.userManuallyOpenedBook = true;
+                    state.manualOpenTimestamp = Date.now();
                     if (book.lang && LANG_CONFIG[book.lang]) {
                         state.learningLang = book.lang;
                         $('learning-lang-select').value = book.lang;
@@ -1805,8 +1827,8 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                         window.cloudSync.setLastActiveBook(book.id).catch(() => {});
                     }
                     $('library-modal').classList.add('hidden');
-                    loadDocument(book.title, book.text, null, false, book.chapters || []);
-                    showToast(`Otwarto z chmury: ${book.title}`);
+                    loadDocument(book.title, book.text, 1, false, book.chapters || []);
+                    showToast(`${book.title} — ${t('page_short')} 1`);
                 });
 
                 card.querySelector('.del-cloud-book-btn').addEventListener('click', (e) => {
@@ -1830,6 +1852,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
         function loadDocument(title, text, requestedPage = null, syncToCloud = true, chapters = []) {
             if (syncToCloud) {
                 state.userManuallyOpenedBook = true;
+                state.manualOpenTimestamp = Date.now();
             }
             state.docTitle = title || 'Dokument';
             state.fullText = text || '';
@@ -1837,7 +1860,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             state.pages = splitTextIntoPages(state.fullText);
             resolveChaptersToPages();
 
-            if (syncToCloud) {
+            if (syncToCloud || requestedPage === 1) {
                 state.currentPage = 1;
             } else {
                 state.currentPage = requestedPage || getSavedPageForBook(state.docTitle, state.pages.length);
@@ -1851,9 +1874,6 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             saveCurrentReadingProgress();
             if (syncToCloud) {
                 persistBookInCloud(state.docTitle, state.fullText, state.learningLang, state.rawChapters);
-            }
-            if (state.currentPage > 1) {
-                showToast(`Wznowiono na stronie ${state.currentPage} z ${state.pages.length}`);
             }
         }
 
@@ -1919,6 +1939,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             const target = Math.max(1, Math.min(total, parseInt(pageNum, 10) || 1));
             state.currentPage = target;
             state.lastManualPageChangeAt = Date.now();
+            state.manualOpenTimestamp = Date.now();
             $('full-page-translation-box').classList.add('hidden');
             clearRangeSelection();
             renderCurrentPage();
@@ -2028,6 +2049,12 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             }
 
             if (!cachedGeminiModels || cachedGeminiKeyUsed !== cleanKey) {
+                const preferredBudgetModels = [
+                    'gemini-2.5-flash-lite',
+                    'gemini-2.0-flash-lite',
+                    'gemini-2.5-flash',
+                    'gemini-2.0-flash'
+                ];
                 let discovered = [];
                 try {
                     const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(cleanKey)}`);
@@ -2036,44 +2063,31 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                         throw new Error(listData?.error?.message || `Błąd autoryzacji klucza (${listRes.status})`);
                     }
                     if (Array.isArray(listData.models)) {
-                        discovered = listData.models
-                            .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
-                            .map(m => m.name.replace(/^models\//, ''))
-                            .filter(name => /gemini/i.test(name) && !/embedding|imagen|veo|aqa|robotics|computer-use|deep-research|tts|audio|live|pro|exp|preview/i.test(name));
-
-                        discovered.sort((a, b) => {
-                            const score = (n) => {
-                                let s = 0;
-                                if (/flash-lite/i.test(n)) s += 300;
-                                else if (/flash/i.test(n)) s += 150;
-                                if (/2\.0/.test(n)) s += 80;
-                                if (/1\.5/.test(n)) s += 70;
-                                if (/2\.5/.test(n)) s += 50;
-                                return s;
-                            };
-                            return score(b) - score(a);
-                        });
+                        const availableSet = new Set(
+                            listData.models
+                                .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+                                .map(m => m.name.replace(/^models\//, ''))
+                        );
+                        discovered = preferredBudgetModels.filter(m => availableSet.has(m));
                     }
                 } catch (listErr) {
                     throw listErr;
                 }
 
-                cachedGeminiModels = discovered.length
-                    ? discovered
-                    : ['gemini-2.5-flash-lite', 'gemini-2.0-flash-lite', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+                cachedGeminiModels = discovered.length ? discovered : preferredBudgetModels;
                 cachedGeminiKeyUsed = cleanKey;
             }
 
             let lastErr = null;
 
-            for (const model of cachedGeminiModels.slice(0, 4)) {
+            for (const model of cachedGeminiModels) {
                 const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 6500);
+                const timeoutId = setTimeout(() => controller.abort(), 7000);
                 try {
                     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cleanKey)}`;
                     const generationConfig = {
                         temperature: 0.15,
-                        maxOutputTokens: jsonMode ? 320 : 900
+                        maxOutputTokens: jsonMode ? 220 : 950
                     };
                     if (/2\.5|3/.test(model)) {
                         generationConfig.thinkingConfig = { thinkingBudget: 0 };
@@ -2108,12 +2122,28 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                 } catch (err) {
                     clearTimeout(timeoutId);
                     lastErr = err?.name === 'AbortError'
-                        ? new Error('Przekroczono czas oczekiwania — użyto szybkiego tłumaczenia.')
+                        ? new Error('Przekroczono czas oczekiwania — spróbuj ponownie.')
                         : err;
                 }
             }
             cachedGeminiModels = null;
             throw lastErr || new Error('Nie udało się połączyć z Gemini AI.');
+        }
+
+        async function translateWithBudgetAI(text, sourceLangCode, targetLangCode) {
+            const clean = (text || '').trim();
+            if (!clean) return '';
+            const cacheKey = `tr|${sourceLangCode}->${targetLangCode}|${clean}`;
+            if (aiAnalysisCache.has(cacheKey)) {
+                return aiAnalysisCache.get(cacheKey);
+            }
+            const srcName = (LANG_CONFIG[sourceLangCode] || LANG_CONFIG.no).name;
+            const tgtName = (LANG_CONFIG[targetLangCode] || LANG_CONFIG.no).name;
+            const prompt = `Translate naturally from ${srcName} to ${tgtName}. Preserve paragraph breaks. Output ONLY the translation:\n\n${clean}`;
+            const translated = await callGemini(prompt, false);
+            const finalOut = (translated || '').trim();
+            if (finalOut) saveAiCacheEntry(cacheKey, finalOut);
+            return finalOut;
         }
 
         function openMobileTutorIfNeeded() {
@@ -2253,11 +2283,12 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                     try {
                         const langName = (LANG_CONFIG[state.learningLang] || LANG_CONFIG.no).name;
                         const targetLangName = (LANG_CONFIG[tgtCode] || LANG_CONFIG.no).name;
-                        const prompt = `Language tutor (${langName} -> ${targetLangName}). Write ALL explanations, grammar notes and translations strictly in ${targetLangName}. Target: "${cleanTarget}" in sentence: "${contextSentence}". Return JSON: {"pos":"part of speech in ${targetLangName}","base":"base form","tr":"meaning/definition in ${targetLangName}","str":"sentence translated/explained in ${targetLangName}","note":"1 short grammar note in ${targetLangName}","ex":[{"t":"example 1 in ${langName}","p":"meaning in ${targetLangName}"},{"t":"example 2 in ${langName}","p":"meaning in ${targetLangName}"}]}`;
+                        const shortCtx = (contextSentence || '').slice(0, 160);
+                        const prompt = `Translate "${cleanTarget}" from ${langName} to ${targetLangName} in context: "${shortCtx}". Reply in ${targetLangName}, JSON: {"pos":"part of speech","base":"base form","tr":"contextual meaning","str":"natural translation of context","note":"1 short grammar/idiom tip","ex":[{"t":"short ${langName} example","p":"${targetLangName} translation"}]}`;
                         const aiData = await callGemini(prompt, true);
                         if (state.activeRequestToken !== requestToken) return;
                         const cardPayload = {
-                            tag: `${aiData.pos || aiData.partOfSpeech || 'AI'} • Gemini AI`,
+                            tag: `${aiData.pos || aiData.partOfSpeech || 'AI'} • Flash-Lite`,
                             word: cleanTarget,
                             baseForm: aiData.base || aiData.baseForm || '',
                             translation: aiData.tr || aiData.translation || cleanTarget,
@@ -2271,7 +2302,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                                 }))
                                 : []
                         };
-                        aiAnalysisCache.set(cacheKey, cardPayload);
+                        saveAiCacheEntry(cacheKey, cardPayload);
                         renderTutorCard(cardPayload);
                         return;
                     } catch (err) {
@@ -2849,51 +2880,51 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                 state.fontFamily === 'sans' ? "'Inter', sans-serif" : "'Lora', Georgia, serif"
             );
             $('font-size-label').textContent = `${state.fontSize}px`;
-            updateApiKeyUI();
-        }
+            $('toggle-settings-btn')?.addEventListener('click', () => {
+                $('settings-drawer')?.classList.toggle('hidden');
+            });
 
-        function updateApiKeyUI() {
-            const dot = $('api-key-status-dot');
-            const input = $('gemini-api-key-input');
-            if (input && state.apiKey && !input.value) input.value = state.apiKey;
-            if (dot) dot.className = `w-2 h-2 rounded-full absolute top-1.5 right-1.5 ${state.apiKey ? 'bg-emerald-500' : 'bg-amber-500'}`;
-        }
+            document.querySelectorAll('[data-set-theme]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    state.theme = btn.getAttribute('data-set-theme') || 'dark';
+                    localStorage.setItem('lexipage_theme', state.theme);
+                    applyThemeAndTypography();
+                });
+            });
 
-        window.applyCloudApiKey = (cloudKey) => {
-            if (!cloudKey) return;
-            state.apiKey = cloudKey;
-            localStorage.setItem('lexipage_gemini_key', cloudKey);
-            updateApiKeyUI();
-        };
+            document.querySelectorAll('[data-set-font]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    state.fontFamily = btn.getAttribute('data-set-font') || 'serif';
+                    localStorage.setItem('lexipage_font_family', state.fontFamily);
+                    applyThemeAndTypography();
+                    repaginatePreservingPosition();
+                });
+            });
 
-        window.onAuthChangedUI = (user) => {
-            const label = $('auth-btn-label');
-            if (!label) return;
-            if (user && !user.isAnonymous) {
-                label.textContent = user.displayName ? user.displayName.split(' ')[0] : 'Konto';
-            } else {
-                label.textContent = 'Google';
-            }
-        };
+            $('font-dec-btn')?.addEventListener('click', () => {
+                state.fontSize = Math.max(13, state.fontSize - 1);
+                localStorage.setItem('lexipage_font_size', String(state.fontSize));
+                applyThemeAndTypography();
+                repaginatePreservingPosition();
+            });
 
-        function init() {
-            applyThemeAndTypography();
-            updateTranslationToggleButtons();
-            updateMuteUI();
-            updateVocabBadge();
-            renderCloudBooksList();
-            renderInstantBooksList();
+            $('font-inc-btn')?.addEventListener('click', () => {
+                state.fontSize = Math.min(30, state.fontSize + 1);
+                localStorage.setItem('lexipage_font_size', String(state.fontSize));
+                applyThemeAndTypography();
+                repaginatePreservingPosition();
+            });
 
-            $('learning-lang-select').value = state.learningLang;
-            if ($('target-lang-select')) $('target-lang-select').value = state.targetLang;
-            applyInterfaceLanguage();
-            loadDocument(SAMPLE_BOOK_TITLE, SAMPLE_NORWEGIAN_TEXT, null, false, []);
-            tryAutoResumeLastCloudBook();
-
-            let resizeTimer = null;
-            window.addEventListener('resize', () => {
-                clearTimeout(resizeTimer);
-                resizeTimer = setTimeout(() => repaginatePreservingPosition(), 180);
+            $('save-api-key-btn')?.addEventListener('click', () => {
+                const val = ($('gemini-api-key-input')?.value || '').trim();
+                state.apiKey = val;
+                cachedGeminiModels = null;
+                localStorage.setItem('lexipage_gemini_key', val);
+                updateApiKeyUI();
+                if (window.cloudSync && window.cloudSync.saveUserApiKey) {
+                    window.cloudSync.saveUserApiKey(val).catch(() => {});
+                }
+                showToast(val ? 'Zapisano klucz Gemini AI (model Flash-Lite).' : 'Usunięto klucz Gemini AI.');
             });
 
             $('open-chapters-btn')?.addEventListener('click', () => {
@@ -3025,20 +3056,41 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                 const out = $('full-page-translation-text');
                 const titleEl = $('full-page-tr-title');
                 const tgtName = (LANG_CONFIG[state.targetLang] || LANG_CONFIG.no).name;
-                if (titleEl) titleEl.textContent = `${t('page_tr_header')} (${tgtName})`;
+                const useAiPage = Boolean(state.apiKey && (state.aiEnabled || !state.gtEnabled));
+                if (titleEl) titleEl.textContent = `${t('page_tr_header')} (${tgtName}${useAiPage ? ' • Flash-Lite' : ''})`;
                 box.classList.remove('hidden');
                 out.innerHTML = `<p style="color: var(--text-secondary);">${t('translating_page')}</p>`;
                 try {
                     const pageText = state.pages[state.currentPage - 1] || '';
-                    const paragraphs = pageText.split(/\n{2,}/).filter(Boolean);
-                    const translatedParas = [];
-                    for (const p of paragraphs) {
-                        const tr = await translateWithGoogleTranslate(p, state.learningLang, state.targetLang);
-                        translatedParas.push(`<p>${tr}</p>`);
+                    if (useAiPage) {
+                        const aiPageTr = await translateWithBudgetAI(pageText, state.learningLang, state.targetLang);
+                        out.innerHTML = aiPageTr
+                            .split(/\n{2,}/)
+                            .filter(Boolean)
+                            .map(p => `<p>${p}</p>`)
+                            .join('');
+                    } else {
+                        const paragraphs = pageText.split(/\n{2,}/).filter(Boolean);
+                        const translatedParas = [];
+                        for (const p of paragraphs) {
+                            const tr = await translateWithGoogleTranslate(p, state.learningLang, state.targetLang);
+                            translatedParas.push(`<p>${tr}</p>`);
+                        }
+                        out.innerHTML = translatedParas.join('');
                     }
-                    out.innerHTML = translatedParas.join('');
                 } catch (err) {
-                    out.innerHTML = `<p class="text-red-400">${err.message}</p>`;
+                    try {
+                        const pageText = state.pages[state.currentPage - 1] || '';
+                        const paragraphs = pageText.split(/\n{2,}/).filter(Boolean);
+                        const translatedParas = [];
+                        for (const p of paragraphs) {
+                            const tr = await translateWithGoogleTranslate(p, state.learningLang, state.targetLang);
+                            translatedParas.push(`<p>${tr}</p>`);
+                        }
+                        out.innerHTML = translatedParas.join('');
+                    } catch (fallbackErr) {
+                        out.innerHTML = `<p class="text-red-400">${err.message}</p>`;
+                    }
                 }
             });
 
@@ -3138,11 +3190,19 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                 sentEl.classList.remove('hidden');
                 sentEl.textContent = t('tutor_loading');
                 try {
-                    const tr = await translateWithGoogleTranslate(state.currentAnalysis.sentence, state.learningLang, state.targetLang);
+                    const tr = (state.apiKey && (state.aiEnabled || !state.gtEnabled))
+                        ? await translateWithBudgetAI(state.currentAnalysis.sentence, state.learningLang, state.targetLang)
+                        : await translateWithGoogleTranslate(state.currentAnalysis.sentence, state.learningLang, state.targetLang);
                     state.currentAnalysis.sentenceTranslation = tr;
                     sentEl.textContent = tr;
                 } catch (err) {
-                    sentEl.textContent = err.message;
+                    try {
+                        const fallbackTr = await translateWithGoogleTranslate(state.currentAnalysis.sentence, state.learningLang, state.targetLang);
+                        state.currentAnalysis.sentenceTranslation = fallbackTr;
+                        sentEl.textContent = fallbackTr;
+                    } catch (e2) {
+                        sentEl.textContent = err.message;
+                    }
                 }
             });
 
@@ -3460,6 +3520,52 @@ Return strictly JSON:
             $('mob-nav-library')?.addEventListener('click', openLibraryModal);
 
             if (window.lucide) lucide.createIcons();
+        }
+
+        function updateApiKeyUI() {
+            const dot = $('api-key-status-dot');
+            const input = $('gemini-api-key-input');
+            if (input && state.apiKey && !input.value) input.value = state.apiKey;
+            if (dot) {
+                dot.className = state.apiKey
+                    ? 'w-2 h-2 rounded-full bg-emerald-400 absolute top-1.5 right-1.5'
+                    : 'w-2 h-2 rounded-full bg-amber-500 absolute top-1.5 right-1.5';
+            }
+        }
+
+        window.applyCloudApiKey = (key) => {
+            if (!key) return;
+            state.apiKey = key;
+            cachedGeminiModels = null;
+            localStorage.setItem('lexipage_gemini_key', key);
+            updateApiKeyUI();
+        };
+
+        window.onAuthChangedUI = (user) => {
+            const label = $('auth-btn-label');
+            if (label) {
+                label.textContent = user && !user.isAnonymous
+                    ? (user.displayName?.split(' ')[0] || 'Konto')
+                    : 'Google';
+            }
+            renderCloudBooksList();
+        };
+
+        function init() {
+            if ($('learning-lang-select')) $('learning-lang-select').value = state.learningLang;
+            if ($('target-lang-select')) $('target-lang-select').value = state.targetLang;
+            applyThemeAndTypography();
+            updateTranslationToggleButtons();
+            updateApiKeyUI();
+            updateVocabBadge();
+            renderInstantBooksList();
+            renderCloudBooksList();
+            loadDocument(SAMPLE_BOOK_TITLE, SAMPLE_NORWEGIAN_TEXT, 1, false, []);
+            applyInterfaceLanguage();
+            window.addEventListener('resize', () => {
+                clearTimeout(window.__lexiResizeTimer);
+                window.__lexiResizeTimer = setTimeout(repaginatePreservingPosition, 180);
+            });
         }
 
         if (document.readyState === 'loading') {
