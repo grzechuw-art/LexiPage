@@ -2071,15 +2071,17 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                         discovered = listData.models
                             .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
                             .map(m => m.name.replace(/^models\//, ''))
-                            .filter(name => /gemini/i.test(name) && !/embedding|imagen|veo|aqa|robotics|computer-use|deep-research|tts|audio|live|pro|exp|preview/i.test(name));
+                            .filter(name => /gemini/i.test(name) && !/embedding|imagen|image|veo|aqa|robotics|computer-use|deep-research|tts|audio|live|pro|exp|preview/i.test(name));
 
                         discovered.sort((a, b) => {
                             const score = (n) => {
                                 let s = 0;
-                                if (/2\.5-flash-lite/i.test(n)) s += 500;
-                                else if (/flash-lite/i.test(n)) s += 400;
-                                else if (/1\.5-flash-8b/i.test(n)) s += 350;
-                                else if (/2\.0-flash-lite/i.test(n)) s += 320;
+                                if (/^gemini-2\.5-flash-lite$/i.test(n)) s += 600;
+                                else if (/^gemini-2\.0-flash-lite$/i.test(n)) s += 550;
+                                else if (/flash-lite/i.test(n)) s += 500;
+                                else if (/^gemini-2\.0-flash$/i.test(n)) s += 400;
+                                else if (/^gemini-2\.5-flash$/i.test(n)) s += 350;
+                                else if (/1\.5-flash-8b/i.test(n)) s += 300;
                                 else if (/flash/i.test(n)) s += 150;
                                 return s;
                             };
@@ -2092,7 +2094,7 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
 
                 cachedGeminiModels = discovered.length
                     ? discovered
-                    : ['gemini-2.5-flash-lite', 'gemini-2.0-flash-lite', 'gemini-1.5-flash-8b', 'gemini-2.0-flash'];
+                    : ['gemini-2.5-flash-lite', 'gemini-2.0-flash-lite', 'gemini-2.0-flash', 'gemini-2.5-flash'];
                 cachedGeminiKeyUsed = cleanKey;
             }
 
@@ -2128,7 +2130,11 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
                     clearTimeout(timeoutId);
                     const data = await res.json();
                     if (!res.ok) {
-                        throw new Error(data?.error?.message || `Błąd Gemini (${res.status})`);
+                        const rawMsg = data?.error?.message || `Błąd Gemini (${res.status})`;
+                        if (/quota|rate-limit|429/i.test(rawMsg)) {
+                            throw new Error('Darmowy limit zapytań Gemini AI chwilowo wyczerpany — spróbuj ponownie za chwilę lub użyj GT.');
+                        }
+                        throw new Error(rawMsg);
                     }
                     let rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
                     if (!rawText) throw new Error('Pusta odpowiedź z Gemini AI.');
