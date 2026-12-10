@@ -692,9 +692,9 @@
 
     <!-- MODUŁ FIREBASE -->
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-        import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, setPersistence, browserLocalPersistence, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-        import { getFirestore, doc, setDoc, getDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, setPersistence, browserLocalPersistence, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const defaultFirebaseConfig = {
             apiKey: "AIzaSyBLHuY6DJO5G0H7IQ5wsL3UwlDbs_3OH2w",
@@ -706,7 +706,7 @@
             measurementId: "G-DXKF75RDTX"
         };
 
-        window.cloudSync = {
+        window.cloudSync = window.cloudSync || {
             ready: false,
             auth: null,
             user: null,
@@ -726,33 +726,18 @@
                 const appId = typeof __app_id !== 'undefined' ? __app_id : 'lexipage-web';
                 const app = initializeApp(defaultFirebaseConfig);
                 const auth = getAuth(app);
-                window.cloudSync.auth = auth;
-                await setPersistence(auth, browserLocalPersistence).catch(() => {});
                 const db = getFirestore(app);
                 const googleProvider = new GoogleAuthProvider();
                 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-                // Odbierz wynik logowania po powrocie z przekierowania (mobile / Safari / zablokowany popup)
-                try {
-                    const redirectRes = await getRedirectResult(auth);
-                    if (redirectRes?.user) {
-                        window.cloudSync.user = redirectRes.user;
-                        if (typeof window.onAuthChangedUI === 'function') {
-                            window.onAuthChangedUI(redirectRes.user);
-                        }
-                    }
-                } catch (redirErr) {
-                    if (redirErr?.code === 'auth/unauthorized-domain' && typeof window.showToast === 'function') {
-                        window.showToast(`Dodaj domenę "${window.location.hostname}" w Firebase Console → Authentication → Authorized domains.`);
-                    }
-                }
-
+                window.cloudSync.auth = auth;
                 let authInProgress = false;
 
                 window.cloudSync.signInGoogle = async () => {
                     if (authInProgress) return;
                     authInProgress = true;
                     try {
+                        await setPersistence(auth, browserLocalPersistence).catch(() => {});
                         const res = await signInWithPopup(auth, googleProvider);
                         if (res?.user) {
                             window.cloudSync.user = res.user;
@@ -773,6 +758,22 @@
                 window.cloudSync.signOutUser = async () => {
                     await signOut(auth);
                 };
+
+                window.cloudSync.ready = true;
+                window.dispatchEvent(new Event('cloudsync-ready'));
+
+                getRedirectResult(auth).then((redirectRes) => {
+                    if (redirectRes?.user) {
+                        window.cloudSync.user = redirectRes.user;
+                        if (typeof window.onAuthChangedUI === 'function') {
+                            window.onAuthChangedUI(redirectRes.user);
+                        }
+                    }
+                }).catch((redirErr) => {
+                    if (redirErr?.code === 'auth/unauthorized-domain' && typeof window.showToast === 'function') {
+                        window.showToast(`Dodaj domenę "${window.location.hostname}" w Firebase Console → Authentication → Authorized domains.`);
+                    }
+                });
 
                 let unsubVocab = null;
                 let unsubProgress = null;
@@ -915,6 +916,7 @@
                 };
             } catch (err) {
                 console.warn('Tryb lokalny:', err);
+                window.cloudSync.initError = err?.message || String(err);
             }
         }
 
@@ -3041,8 +3043,16 @@ Justo cuando sonó el silbato del jefe de estación, una mujer joven abrió la p
             });
 
             $('google-auth-btn')?.addEventListener('click', async () => {
+                if (!window.cloudSync?.signInGoogle) {
+                    await new Promise((resolve) => {
+                        const timer = setTimeout(resolve, 2500);
+                        window.addEventListener('cloudsync-ready', () => { clearTimeout(timer); resolve(); }, { once: true });
+                    });
+                }
                 if (!window.cloudSync || !window.cloudSync.signInGoogle) {
-                    showToast('Moduł logowania Google jeszcze się ładuje, spróbuj za sekundę.');
+                    showToast(window.cloudSync?.initError
+                        ? `Błąd inicjalizacji Firebase: ${window.cloudSync.initError}`
+                        : 'Nie udało się załadować Firebase SDK. Sprawdź połączenie z internetem.');
                     return;
                 }
                 try {
